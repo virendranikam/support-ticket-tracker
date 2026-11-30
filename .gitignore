@@ -21,3 +21,6 @@ coverage/
 .vscode/
 .DS_Store
 Thumbs.db
+# Logs and local overrides
+*.log
+*.local
