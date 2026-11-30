@@ -1,8 +1,9 @@
 namespace TicketTracker.Domain.Tickets;
 
 /// <summary>
-/// A support ticket. Its state can only change through the constructor and <see cref="Update"/>,
-/// so a ticket can never hold a blank title, an over-long title or an undefined status.
+/// A support ticket. Its state can only change through the constructor, <see cref="Update"/> and
+/// <see cref="ChangeStatus"/>, so a ticket can never hold a blank title, an over-long title or an
+/// undefined status.
 /// </summary>
 public sealed class Ticket
 {
@@ -51,6 +52,14 @@ public sealed class Ticket
         UpdatedAt = updatedAt;
     }
 
+    public void ChangeStatus(TicketStatus status, DateTimeOffset updatedAt)
+    {
+        EnsureDefined(status);
+
+        Status = status;
+        UpdatedAt = updatedAt;
+    }
+
     private void SetDetails(string title, string? description, TicketStatus status, TicketPriority priority)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
@@ -69,10 +78,7 @@ public sealed class Ticket
                 nameof(description));
         }
 
-        if (!Enum.IsDefined(status))
-        {
-            throw new ArgumentOutOfRangeException(nameof(status), status, "Unknown ticket status.");
-        }
+        EnsureDefined(status);
 
         if (!Enum.IsDefined(priority))
         {
@@ -83,5 +89,13 @@ public sealed class Ticket
         Description = trimmedDescription;
         Status = status;
         Priority = priority;
+    }
+
+    private static void EnsureDefined(TicketStatus status)
+    {
+        if (!Enum.IsDefined(status))
+        {
+            throw new ArgumentOutOfRangeException(nameof(status), status, "Unknown ticket status.");
+        }
     }
 }

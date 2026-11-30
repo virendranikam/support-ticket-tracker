@@ -6,7 +6,8 @@ namespace TicketTracker.Application.Tickets;
 
 /// <summary>
 /// The ticket use cases. Methods that target a single ticket return <c>null</c> or <c>false</c>
-/// when it does not exist, and the caller decides how to report that.
+/// when it does not exist (or was deleted while the request ran), and the caller decides how to
+/// report that.
 /// </summary>
 public sealed class TicketService(
     ITicketRepository ticketRepository,
@@ -43,31 +44,29 @@ public sealed class TicketService(
         return ticket is null ? null : TicketResponse.From(ticket);
     }
 
-    public async Task<TicketResponse?> UpdateAsync(int id, UpdateTicketRequest request, CancellationToken cancellationToken)
-    {
-        var ticket = await ticketRepository.FindByIdAsync(id, cancellationToken);
-        if (ticket is null)
-        {
-            return null;
-        }
+    // In the two methods below, request validation has already guaranteed that status and
+    // priority are present (see UpdateTicketRequest and ChangeTicketStatusRequest).
 
-        // Request validation guarantees status and priority are present (see UpdateTicketRequest).
-        ticket.Update(
-            request.Title,
-            request.Description,
-            request.Status!.Value,
-            request.Priority!.Value,
-            timeProvider.GetUtcNow());
+    public Task<TicketResponse?> UpdateAsync(int id, UpdateTicketRequest request, CancellationToken cancellationToken) =>
+        ModifyAsync(
+            id,
+            ticket => ticket.Update(
+                request.Title,
+                request.Description,
+                request.Status!.Value,
+                request.Priority!.Value,
+                timeProvider.GetUtcNow()),
+            cancellationToken);
 
-        var saved = await ticketRepository.UpdateAsync(ticket, cancellationToken);
-        if (!saved)
-        {
-            return null;
-        }
-
-        logger.LogInformation("Ticket {TicketId} updated", ticket.Id);
-        return TicketResponse.From(ticket);
-    }
+    /// <summary>
+    /// Changes the status and nothing else, so it cannot overwrite a title, description or
+    /// priority that someone else edited in the meantime.
+    /// </summary>
+    public Task<TicketResponse?> ChangeStatusAsync(int id, ChangeTicketStatusRequest request, CancellationToken cancellationToken) =>
+        ModifyAsync(
+            id,
+            ticket => ticket.ChangeStatus(request.Status!.Value, timeProvider.GetUtcNow()),
+            cancellationToken);
 
     public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken)
     {
@@ -99,5 +98,25 @@ public sealed class TicketService(
             .ToList();
 
         return new TicketSummaryResponse(groupCounts.Sum(group => group.Count), byStatus, byPriority);
+    }
+
+    private async Task<TicketResponse?> ModifyAsync(int id, Action<Ticket> modify, CancellationToken cancellationToken)
+    {
+        var ticket = await ticketRepository.FindByIdAsync(id, cancellationToken);
+        if (ticket is null)
+        {
+            return null;
+        }
+
+        modify(ticket);
+
+        var saved = await ticketRepository.UpdateAsync(ticket, cancellationToken);
+        if (!saved)
+        {
+            return null;
+        }
+
+        logger.LogInformation("Ticket {TicketId} updated", ticket.Id);
+        return TicketResponse.From(ticket);
     }
 }

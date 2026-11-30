@@ -80,6 +80,20 @@ public sealed class TicketsController(TicketService ticketService) : ControllerB
         return ticket is null ? TicketNotFound(id) : ticket;
     }
 
+    /// <summary>Changes a ticket's status and leaves its other fields untouched.</summary>
+    [HttpPatch("{id:int}/status")]
+    [ProducesResponseType<TicketResponse>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
+    public async Task<ActionResult<TicketResponse>> ChangeStatus(
+        int id,
+        ChangeTicketStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        var ticket = await ticketService.ChangeStatusAsync(id, request, cancellationToken);
+        return ticket is null ? TicketNotFound(id) : ticket;
+    }
+
     /// <summary>Deletes a ticket.</summary>
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

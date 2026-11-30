@@ -54,6 +54,30 @@ public sealed class TicketTests
     }
 
     [Fact]
+    public void ChangeStatus_ChangesTheStatusAndUpdatedAtAndNothingElse()
+    {
+        var ticket = new Ticket("Title", "Description", TicketStatus.Open, TicketPriority.High, CreatedAt);
+        var updatedAt = CreatedAt.AddHours(1);
+
+        ticket.ChangeStatus(TicketStatus.InProgress, updatedAt);
+
+        Assert.Equal(TicketStatus.InProgress, ticket.Status);
+        Assert.Equal(updatedAt, ticket.UpdatedAt);
+        Assert.Equal("Title", ticket.Title);
+        Assert.Equal("Description", ticket.Description);
+        Assert.Equal(TicketPriority.High, ticket.Priority);
+        Assert.Equal(CreatedAt, ticket.CreatedAt);
+    }
+
+    [Fact]
+    public void ChangeStatus_ToAnUndefinedStatus_IsRejected()
+    {
+        var ticket = new Ticket("Title", null, TicketStatus.Open, TicketPriority.Low, CreatedAt);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => ticket.ChangeStatus((TicketStatus)42, CreatedAt));
+    }
+
+    [Fact]
     public void Update_ChangesTheDetailsAndUpdatedAtButNotCreatedAt()
     {
         var ticket = new Ticket("Old", "Old description", TicketStatus.Open, TicketPriority.Low, CreatedAt);
