@@ -1,0 +1,354 @@
+# Support Ticket Tracker
+
+A small web application that lets a support team create, find, update and close tickets.
+
+- **Backend:** C# 14, ASP.NET Core Web API on .NET 10, Entity Framework Core, SQL Server
+- **Frontend:** React 19 with TypeScript, built with Vite
+- **Tests:** xUnit (backend, against a real SQL Server database) and Vitest with Testing Library (frontend)
+
+This repository is my submission for the Senior Full Stack Engineer technical assessment.
+The other parts of the submission are in [REVIEW.md](REVIEW.md) (Part 2, code review) and
+[BONUS.md](BONUS.md) (the AI/LLM design question).
+
+| Desktop | Phone |
+| --- | --- |
+| <img src="docs/screenshot-desktop.jpg" alt="Ticket list and summary on a desktop screen" width="560"> | <img src="docs/screenshot-mobile.jpg" alt="Ticket list on a phone screen" width="220"> |
+
+## Contents
+
+- [Run it locally](#run-it-locally)
+- [Run the tests](#run-the-tests)
+- [Run it with Docker](#run-it-with-docker)
+- [The API](#the-api)
+- [How the code is organised](#how-the-code-is-organised)
+- [Technology choices and why](#technology-choices-and-why)
+- [Assumptions](#assumptions)
+- [Requirements checklist](#requirements-checklist)
+- [What I would improve with more time](#what-i-would-improve-with-more-time)
+
+## Run it locally
+
+You need:
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [Node.js](https://nodejs.org/) 22 or later (developed on 24)
+- SQL Server. On Windows, **LocalDB** works with no setup (it is installed with Visual Studio).
+  Any other SQL Server works too, see the note below.
+
+**1. Start the API**
+
+```bash
+cd backend
+dotnet run --project src/TicketTracker.Api
+```
+
+The API listens on <http://localhost:5080>, and Swagger UI is at <http://localhost:5080/swagger>.
+On first start in the Development environment it creates the `TicketTracker` database and applies
+the migrations.
+
+> **Using a SQL Server other than LocalDB:** set the connection string in an environment variable
+> before starting the API, for example
+> `ConnectionStrings__TicketTracker="Server=localhost,1433;Database=TicketTracker;User Id=...;Password=...;TrustServerCertificate=True"`.
+
+**2. Start the frontend** (in a second terminal)
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open <http://localhost:5173>. The dev server forwards `/api` requests to the API on port 5080.
+
+**3. Optional: add sample tickets**
+
+```bash
+cd frontend
+npm run seed
+```
+
+### Migrations
+
+The migrations are in
+[backend/src/TicketTracker.Infrastructure/Persistence/Migrations](backend/src/TicketTracker.Infrastructure/Persistence/Migrations).
+To apply them by hand instead of at startup:
+
+```bash
+cd backend
+dotnet tool restore
+dotnet ef database update --project src/TicketTracker.Infrastructure --startup-project src/TicketTracker.Api
+```
+
+## Run the tests
+
+```bash
+cd backend
+dotnet test
+```
+
+59 tests. The API tests start the real application in memory and run against a real SQL Server:
+they create a throwaway database from the migrations and drop it afterwards. They use LocalDB by
+default. To use another server, set `TICKET_TRACKER_TEST_SQL_SERVER` to a connection string without
+a database name.
+
+```bash
+cd frontend
+npm test        # 22 tests
+npm run lint
+npm run build   # type-checks, then builds
+```
+
+## Run it with Docker
+
+This starts SQL Server, the API and the frontend without installing .NET, Node or SQL Server.
+
+```bash
+cp .env.example .env        # then set MSSQL_SA_PASSWORD in .env
+docker compose up --build
+```
+
+- Web application: <http://localhost:3000>
+- Swagger UI: <http://localhost:5080/swagger>
+
+This is a local demo stack, not a production setup: the API runs in the Development environment
+and connects as `sa`. The CI pipeline starts this stack and creates a ticket through it on every push.
+
+## The API
+
+All paths start with `/api/tickets`. Requests and responses are JSON with `snake_case` names.
+
+| Method | Path | What it does | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/tickets` | Create a ticket | `201` with the ticket and a `Location` header | `400` |
+| `GET` | `/api/tickets` | List tickets, newest first | `200` with one page | `400` |
+| `GET` | `/api/tickets/{id}` | View one ticket | `200` | `404` |
+| `PUT` | `/api/tickets/{id}` | Replace title, description, status and priority | `200` with the ticket | `400`, `404` |
+| `DELETE` | `/api/tickets/{id}` | Delete a ticket | `204` | `404` |
+| `GET` | `/api/tickets/summary` | Count tickets per status and per priority | `200` | |
+
+List query parameters, all optional:
+
+| Parameter | Meaning | Default |
+| --- | --- | --- |
+| `status` | `open`, `in_progress` or `closed` | all statuses |
+| `search` | Text the title must contain (not case-sensitive) | no search |
+| `page` | Page number, from 1 | `1` |
+| `page_size` | Tickets per page, 1 to 100 | `20` |
+
+A ticket:
+
+```json
+{
+  "id": 12,
+  "title": "Printer on floor 3 is offline",
+  "description": "The paper jam light is blinking and the queue is stuck.",
+  "status": "open",
+  "priority": "medium",
+  "created_at": "2026-11-30T16:48:02.117+00:00",
+  "updated_at": "2026-11-30T16:48:02.117+00:00"
+}
+```
+
+A list response wraps tickets in `{ "items": [...], "page": 1, "page_size": 20, "total_count": 13, "total_pages": 1 }`.
+
+Every error has a [ProblemDetails](https://www.rfc-editor.org/rfc/rfc9457) body
+(`application/problem+json`). Validation errors name the field:
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "One or more validation errors occurred.",
+  "status": 400,
+  "errors": { "title": ["Title must be at most 120 characters."] }
+}
+```
+
+## How the code is organised
+
+```text
+backend/
+  src/
+    TicketTracker.Domain/          The Ticket entity, status and priority. Depends on nothing.
+    TicketTracker.Application/     Use cases (TicketService), request and response models,
+                                   and the ITicketRepository interface.
+    TicketTracker.Infrastructure/  EF Core: DbContext, mapping, repository, migrations.
+    TicketTracker.Api/             Controllers, JSON contract, error handling, Swagger, wiring.
+  tests/
+    TicketTracker.Tests/           API tests against SQL Server, plus unit tests.
+frontend/
+  src/
+    api/                 Typed models of the API contract and the fetch client.
+    features/tickets/    The page, create form, list item, summary panel, queries, validation.
+    components/          Small shared components (error message, pagination).
+    hooks/               useDebouncedValue.
+```
+
+The backend projects reference each other in one direction only:
+
+```text
+Api ──► Application ──► Domain
+ │           ▲
+ └──► Infrastructure
+```
+
+`Application` defines `ITicketRepository` and `Infrastructure` implements it. So the business rules
+do not depend on EF Core or ASP.NET Core, and the compiler rejects a reference in the wrong direction.
+
+Where each concern lives:
+
+- **Rules about a ticket** (title required and at most 120 characters, text is trimmed, timestamps):
+  the `Ticket` entity. It can only be changed through its constructor and `Update`, so no caller can
+  put a ticket into an invalid state.
+- **Use cases** (create, list, view, update, delete, summary): `TicketService`.
+- **SQL** (filtering, searching, paging, grouping): `TicketRepository`.
+- **HTTP** (routes, status codes, JSON names, ProblemDetails): `TicketsController` and `Program.cs`.
+
+## Technology choices and why
+
+**.NET 10.** The brief asks for .NET 8 or later. .NET 8 reached end of support in November 2026,
+so I used the current long-term support release.
+
+**Controllers, not minimal APIs.** `[ApiController]` validates request models and returns a `400`
+ProblemDetails response automatically, which is exactly the error behaviour the brief asks for.
+
+**Four small backend projects.** One entity does not need much architecture, and I kept each project
+small. Separate projects make the dependency direction a compile-time rule instead of a convention.
+I deliberately left two things out. `TicketService` has no interface, because there is one
+implementation and the controller depends inward on it. And there is no mapping library, because one
+`TicketResponse.From(ticket)` method does the job.
+
+**The JSON contract is `snake_case`.** The brief names the fields `created_at`, `updated_at` and
+`in_progress`, so the API uses those names exactly, in the body and in the query string. One naming
+policy and one small enum converter do this. The converter also rejects numbers such as `"status": 1`
+and answers an unknown value with "Value must be one of: open, in_progress, closed."
+
+**Data annotations for validation.** They are built in and need no extra package. The `Ticket`
+entity checks the same rules again, so they hold even if a future caller skips request validation.
+
+**EF Core details.**
+
+- Status and priority are stored as text (`Open`, `InProgress`, `Closed`) with check constraints.
+  The data stays readable, and reordering the enum cannot silently change what stored rows mean.
+- The summary is one `GROUP BY Status, Priority` query that returns at most nine rows. The service
+  folds those into the two breakdowns. Because both breakdowns come from one query, their totals
+  always agree. A test asserts that exactly one `GROUP BY` statement is sent.
+- An index on `(Status, Priority)` lets that query read a narrow index instead of the table and also
+  supports the status filter. An index on `CreatedAt` supports the newest-first ordering.
+- Delete uses `ExecuteDeleteAsync`: one `DELETE` statement, and the affected row count tells me
+  whether the ticket existed.
+- Search uses `LIKE` with a parameter. EF Core escapes `%` and `_`, so users can search for them
+  literally, and the term can never be executed as SQL.
+
+**Tests run against real SQL Server.** The in-memory provider and SQLite translate queries
+differently from SQL Server and do not enforce the same constraints. A test that passes against
+them does not prove that the SQL Server query works. The cost is that the tests need a SQL Server,
+which LocalDB (on a developer machine) and a container (in CI) provide.
+
+**`TimeProvider` for timestamps.** The service asks an injected clock for the time, so tests can
+assert exact `created_at` and `updated_at` values and move time forward.
+
+**Frontend.**
+
+- **TanStack Query** is the only runtime dependency besides React. It handles caching, request
+  cancellation and loading and error state, and refreshes the list and summary after each change.
+  Hand-written `useEffect` fetching would need the same logic and is easy to get subtly wrong, for
+  example when a slow response for an old search term arrives after a newer one.
+- **Plain CSS**, written mobile-first in one stylesheet. The summary chart is a few CSS bars, so no
+  chart library is needed.
+- **No `any`.** TypeScript runs in strict mode and the linter (oxlint) treats explicit `any` as an
+  error. The types in [frontend/src/api/types.ts](frontend/src/api/types.ts) mirror the API contract.
+- **Same origin.** The browser calls `/api` on the frontend's own origin (Vite proxies in
+  development, nginx in Docker). The API therefore needs no CORS policy.
+
+## Assumptions
+
+1. **Description** is optional and limited to 4000 characters. The brief gives no limit, and an
+   unbounded text field is an easy way to abuse an API.
+2. **Creating a ticket:** status defaults to `open` and priority to `medium` when they are left out.
+   Both can be supplied.
+3. **Updating a ticket** replaces all four editable fields (`PUT`), so status and priority are
+   required. The frontend changes a status by sending the whole ticket with the new status.
+4. **Title and description are trimmed.** A title of only spaces is rejected.
+5. **Timestamps** are set by the server in UTC. `updated_at` changes on every successful update.
+6. **Ids** are SQL Server identity integers. They are unique and increasing, but SQL Server does not
+   guarantee they are consecutive.
+7. **The list** is ordered newest first. Search matches any part of the title and follows the
+   database collation, which is not case-sensitive by default.
+8. **The summary** counts all tickets. It does not follow the list's filter and search.
+9. **Delete** removes the row permanently. The frontend asks for confirmation first.
+10. **There is no login.** Authentication is a nice-to-have in the brief and I did not build it, so
+    every endpoint is open. This application must not be exposed to the internet as it is.
+11. **The create form** asks for title, description and priority. A new ticket starts as `open`.
+
+## Requirements checklist
+
+### Backend
+
+| # | Requirement | Where |
+| --- | --- | --- |
+| 1 | Create, list, view, update and delete endpoints | [TicketsController.cs](backend/src/TicketTracker.Api/Controllers/TicketsController.cs) |
+| 2 | Filter by status, search by title, pagination | [TicketRepository.GetPageAsync](backend/src/TicketTracker.Infrastructure/Persistence/TicketRepository.cs), [TicketListQuery.cs](backend/src/TicketTracker.Application/Tickets/TicketListQuery.cs) |
+| 3 | Validation, status codes, ProblemDetails | Request models in [Application/Tickets](backend/src/TicketTracker.Application/Tickets), [Program.cs](backend/src/TicketTracker.Api/Program.cs) |
+| 4 | EF Core with SQL Server, migrations, async, dependency injection | [Infrastructure](backend/src/TicketTracker.Infrastructure) |
+| 5 | Summary endpoint computed in the database | [TicketRepository.CountByStatusAndPriorityAsync](backend/src/TicketTracker.Infrastructure/Persistence/TicketRepository.cs), verified by [TicketSummaryTests.cs](backend/tests/TicketTracker.Tests/Api/TicketSummaryTests.cs) |
+| 6 | At least 3 automated tests | 59 tests in [backend/tests](backend/tests/TicketTracker.Tests) |
+| 7 | Swagger/OpenAPI | <http://localhost:5080/swagger> |
+
+### Frontend
+
+| # | Requirement | Where |
+| --- | --- | --- |
+| 1 | Ticket list with status filter and search | [TicketsPage.tsx](frontend/src/features/tickets/TicketsPage.tsx), [TicketFilters.tsx](frontend/src/features/tickets/TicketFilters.tsx) |
+| 2 | Create form with client-side validation | [CreateTicketForm.tsx](frontend/src/features/tickets/CreateTicketForm.tsx), [ticketFormValidation.ts](frontend/src/features/tickets/ticketFormValidation.ts) |
+| 3 | Change status and delete | [TicketListItem.tsx](frontend/src/features/tickets/TicketListItem.tsx) |
+| 4 | Loading and error states | [TicketsPage.tsx](frontend/src/features/tickets/TicketsPage.tsx), [ErrorMessage.tsx](frontend/src/components/ErrorMessage.tsx) |
+| 5 | Summary panel using the summary endpoint | [SummaryPanel.tsx](frontend/src/features/tickets/SummaryPanel.tsx) |
+| 6 | Works on desktop and mobile | [styles.css](frontend/src/styles.css), screenshots above |
+| 7 | Typed models, no `any` | [types.ts](frontend/src/api/types.ts), [.oxlintrc.json](frontend/.oxlintrc.json) |
+
+### Nice to have
+
+| Item | Status |
+| --- | --- |
+| Docker Compose setup | Done: [docker-compose.yml](docker-compose.yml) |
+| CI pipeline | Done: [.github/workflows/ci.yml](.github/workflows/ci.yml) |
+| JWT login | Not done. See below for how I would add it. |
+| Live deployment on Azure | Not done. |
+
+## What I would improve with more time
+
+**Security**
+
+- **Login.** Add JWT bearer authentication, require it on `POST`, `PUT` and `DELETE`, and leave
+  reads open or not depending on the product decision. Tokens would come from an identity provider
+  such as Microsoft Entra ID rather than a home-made user table.
+- Rate limiting, and a least-privilege SQL login in the Docker setup instead of `sa`.
+
+**Correctness when several people work at once**
+
+- **Optimistic concurrency.** Two agents can edit the same ticket and the last save wins. I would add
+  a `rowversion` column, return it as an `ETag`, and require `If-Match` on updates, answering `412`
+  when the ticket has changed.
+- A `PATCH` endpoint for status only, so a status change does not resend the other fields.
+
+**Scale**
+
+- A leading-wildcard `LIKE` cannot use an index, so title search scans the table. For a large table
+  I would use a full-text index.
+- Offset paging gets slower on deep pages. Keyset paging on `(CreatedAt, Id)` would fix that.
+
+**Product**
+
+- Editing title, description and priority in the UI. The API supports it; the UI only changes status.
+- Keeping the filter, search and page in the URL, so a view can be bookmarked and shared.
+
+**Operations**
+
+- Health check endpoints, structured logs with a correlation id, and OpenTelemetry traces.
+- Deployment to Azure App Service with Azure SQL, using a managed identity instead of a password,
+  and applying migrations from the pipeline with a migration bundle.
+- Browser end-to-end tests with Playwright.
+
+## A note on AI assistance
+
+The brief allows AI coding assistants, and I used one while building this.
