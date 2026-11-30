@@ -32,20 +32,21 @@ the injection has already been used.
 | 2 | Critical | **Hard-coded production credentials, and they are for `sa`.** | Everyone with access to the repository, its history, a build log or a decompiled DLL has the production administrator password. `sa` breaks least privilege: the application only needs to read and write a few tables. The connection string also cannot differ per environment. |
 | 3 | Critical | **`Create` swallows every exception and returns `200 OK`.** | When the save fails (constraint violation, timeout, database down), the caller is told the order was created. The order is silently lost and nothing is logged, so nobody finds out until a customer complains. |
 | 4 | Critical | **No authentication or authorization** is visible on the controller. | Unless a global policy exists elsewhere, anyone who can reach the API can read any customer's orders by name and create orders. |
-| 5 | High | **Over-posting.** `Create` binds the request body straight to the `Order` entity. | The client controls every property of the entity, including ones it must never set, such as `Id`, `Total` or `Tax`. There is also no validation at all. |
+| 5 | High | **Over-posting.** `Create` binds the request body straight to the `Order` entity. | The client controls every property of the entity, including ones it must never set, such as `Id`, `Total` or `Tax`. `[ApiController]` rejects malformed JSON, but nothing checks the values: a negative total or an empty customer name is saved. |
 | 6 | High | **Nothing is disposed.** `SqlConnection`, `SqlCommand`, `SqlDataReader`, the `ShopDbContext` and each `HttpClient` are never closed. | Connections return to the pool only when the garbage collector gets to them. Under load, or whenever an exception is thrown mid-loop, the pool runs out and every request starts failing with timeouts. |
-| 7 | High | **A new `HttpClient` per row.** | Each instance opens its own connections, and closed sockets linger in `TIME_WAIT`. A search that returns many rows can exhaust the machine's ports. `HttpClient` is meant to be shared, through `IHttpClientFactory`. |
+| 7 | High | **A new `HttpClient` per row.** | Each instance has its own connection pool and none is ever disposed, so every row leaves an open connection behind until the garbage collector finalises it. A search that returns many rows can exhaust the machine's sockets. `HttpClient` is meant to be shared, through `IHttpClientFactory`. |
 | 8 | High | **`.Result` blocks a thread on an async call**, and all database calls are synchronous. | Each request holds a thread-pool thread for its whole duration. Under load the pool is starved and the whole service slows down, not just this endpoint. |
-| 9 | High | **One HTTP call per order, one after another, while the reader and connection are open** (an N+1 pattern across the network). | Response time grows linearly with the number of rows: 500 orders at 100 ms each is 50 seconds. The database connection is held for all of it. There is no timeout, so one slow tax call hangs the request, and one failed call fails the whole search. |
+| 9 | High | **One HTTP call per order, one after another, while the reader and connection are open** (an N+1 pattern across the network). | Response time grows linearly with the number of rows: 500 orders at 100 ms each is 50 seconds. The database connection is held for all of it. The only timeout is `HttpClient`'s default of 100 seconds per call, so one slow tax call hangs the request, and one failed call fails the whole search. |
 | 10 | Medium | **No paging and `SELECT *`.** | A customer with many orders produces an unbounded response, and problem 9 multiplies it. `SELECT *` reads every column although only two are used, and it breaks quietly when the table changes. |
 | 11 | Medium | **Fragile parsing.** `decimal.Parse(rate)` uses the server's culture, and `(int)reader["Id"]` and `(decimal)reader["Total"]` throw on `NULL`. | On a server with a German or French culture, `"12.50"` is read as 1250 or throws. An unexpected response body from the tax service throws a `FormatException`. A wrong tax amount is a money bug. |
 | 12 | Medium | **`new ShopDbContext()` instead of dependency injection.** | The context ignores the application's configuration, has no managed lifetime, and cannot be replaced in tests. The same goes for `new SqlConnection` and `new HttpClient`: the controller cannot be unit tested. |
 | 13 | Medium | **No `CancellationToken`.** | When the client disconnects, the server keeps querying and calling the tax service for nothing. |
-| 14 | Low | **Wrong HTTP semantics.** `Create` returns `200` with no body instead of `201` with the new order's location. Bad input cannot produce a `400`. | Clients cannot learn the id of what they created, and cannot tell a bad request from a server failure. |
-| 15 | Low | **The entity is the API contract.** `Search` returns `List<Order>`. | Every column added to the table is exposed to clients automatically, and the database cannot change without breaking the API. |
+| 14 | Low | **Wrong HTTP semantics.** `Create` returns `200` with no body instead of `201` with the new order. There are no validation rules, so input that is well-formed but wrong never produces a `400`. | Clients cannot learn the id of what they created, and cannot tell a bad request from a server failure. |
+| 15 | Low | **The entity is the API contract.** `Search` returns `List<Order>`, with only `Id`, `Total` and `Tax` filled in. | Every other property of `Order` is serialised with a default value (`null`, `0`), which looks like real data to a client. Every column added to the table is exposed automatically, and the database cannot change without breaking the API. |
 | 16 | Low | **Everything is in the controller,** and it mixes raw ADO.NET with EF Core. | Data access, an external call and business logic in one method are hard to read, test and reuse. Two data-access styles for one table double the maintenance. |
 | 17 | Low | **A customer name in the query string.** | Personal data ends up in access logs and browser history. Worth a conversation: searching by customer id avoids it. |
 | 18 | Low | **Naming.** A variable called `rate` is stored in `Tax`. | It is unclear whether the tax service returns a rate or an amount. That ambiguity is how tax bugs start. |
+| 19 | Low | **The tax service URL is hard-coded.** | It cannot differ between development, test and production, and changing it needs a new release. |
 
 One design question for the author, beyond the bugs: **should tax be looked up at read time at
 all?** If the tax service's answer for an order can change, old orders will show a different tax
@@ -61,15 +62,23 @@ the read-time lookup, because I do not know the reason for it, but I would raise
 - **4:** Add `[Authorize]` with a policy per action.
 - **5, 14, 15:** Accept a `CreateOrderRequest` with only the fields a client may set, validate it, and return `201 Created` with a response model.
 - **6, 12:** Inject `ShopDbContext`. The container creates one per request and disposes it.
-- **7, 8, 9, 13:** Use a typed `HttpClient` from `IHttpClientFactory` with a timeout and a resilience policy. Make everything `async` and pass the `CancellationToken`. Finish the database query first, then call the tax service concurrently for one page of orders.
+- **7, 8, 9, 13, 19:** Use a typed `HttpClient` from `IHttpClientFactory`, with its base address from configuration, a short timeout and a resilience policy. Make everything `async` and pass the `CancellationToken`. Finish the database query first, then call the tax service concurrently for one page of orders.
 - **10:** Select only the needed columns and add paging with a maximum page size.
 - **11:** Parse with `CultureInfo.InvariantCulture` and handle an unexpected value explicitly.
 - **16:** Move the work into a service. The controller only translates between HTTP and the service.
 
 ### Rewritten version
 
-Assumptions: `Order` has `Id`, `CustomerName`, `Total` and `Tax`; the tax service returns a plain
-decimal number such as `12.50`; and a global exception handler with `AddProblemDetails()` is in place.
+Assumptions:
+
+- `Order` has `Id`, `CustomerName`, `Total` and `Tax`, and the tax service returns a plain decimal
+  number such as `12.50`.
+- `ShopDbContext` gets a constructor that takes `DbContextOptions<ShopDbContext>`. The sample's
+  parameterless `new ShopDbContext()` cannot be configured by the container.
+- Authentication (for example JWT bearer) is already configured, with two authorization policies,
+  `Orders.Read` and `Orders.Create`. What those policies require depends on the identity provider,
+  so I have not invented it here.
+- A global exception handler with `AddProblemDetails()` is in place.
 
 ```csharp
 // ----- Contracts: what the API accepts and returns. The EF entity never crosses this boundary. -----
@@ -127,8 +136,10 @@ public sealed class OrdersController(OrderService orderService) : ControllerBase
     {
         // No try/catch: a failed save must not look like success. The global exception handler
         // logs the exception and returns a 500 ProblemDetails response.
+        // Once a GET /api/orders/{id} endpoint exists, this should also send its URL in a
+        // Location header (CreatedAtAction).
         var created = await orderService.CreateAsync(request, cancellationToken);
-        return Created($"/api/orders/{created.Id}", created);
+        return StatusCode(StatusCodes.Status201Created, created);
     }
 }
 
@@ -223,11 +234,6 @@ builder.Services
 
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddProblemDetails();
-builder.Services.AddAuthorization(options =>
-{
-    options.AddPolicy("Orders.Read", policy => policy.RequireClaim("scope", "orders.read"));
-    options.AddPolicy("Orders.Create", policy => policy.RequireClaim("scope", "orders.create"));
-});
 ```
 
 What I would still want before calling this finished:
@@ -276,6 +282,9 @@ The query is slow mainly because two of its filters cannot use an index, so SQL 
 ```sql
 -- Parameters: @name, @fromDate, @toDate (for 2025: '2025-01-01' and '2026-01-01'),
 --             @pageSize, and the last row of the previous page (@lastOrderDate, @lastOrderId).
+
+-- The sample does not show the tables, so the selected columns are examples (I assume Orders
+-- has a Total). The real list is whatever the report page displays.
 
 -- The application validates @name (not null, at least 3 characters) and escapes \ % _ [
 -- so that they are matched literally.
