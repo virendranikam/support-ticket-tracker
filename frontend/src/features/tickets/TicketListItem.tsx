@@ -1,26 +1,43 @@
-import { useId, type ChangeEvent } from 'react'
+import { useId, useState, type ChangeEvent } from 'react'
 import { isTicketStatus, TICKET_STATUSES, type Ticket } from '../../api/types.ts'
 import { ErrorMessage } from '../../components/ErrorMessage.tsx'
 import { PRIORITY_LABELS, STATUS_LABELS } from './ticketLabels.ts'
-import { useDeleteTicket, useUpdateTicket } from './ticketQueries.ts'
+import { useChangeTicketStatus, useDeleteTicket } from './ticketQueries.ts'
 
 interface TicketListItemProps {
   ticket: Ticket
 }
 
+/** Longer descriptions are shortened in the list, with a button to show the rest. */
+const DESCRIPTION_PREVIEW_LENGTH = 160
+
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
+function formatDateTime(isoTimestamp: string): string {
+  const date = new Date(isoTimestamp)
+  // Formatting an invalid date throws. Showing the raw value is better than breaking the page.
+  return Number.isNaN(date.getTime()) ? isoTimestamp : dateTimeFormat.format(date)
+}
+
 export function TicketListItem({ ticket }: TicketListItemProps) {
-  const updateTicket = useUpdateTicket()
+  const changeStatus = useChangeTicketStatus()
   const deleteTicket = useDeleteTicket()
+  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false)
   const statusSelectId = useId()
 
-  const isSaving = updateTicket.isPending || deleteTicket.isPending
-  const error = updateTicket.error ?? deleteTicket.error
+  const isSaving = changeStatus.isPending || deleteTicket.isPending
+  const error = changeStatus.error ?? deleteTicket.error
 
   // While a status change is being saved, show the status the user picked.
   // If saving fails, this falls back to the ticket's real status.
-  const shownStatus = updateTicket.isPending ? updateTicket.variables.input.status : ticket.status
+  const shownStatus = changeStatus.isPending ? changeStatus.variables.status : ticket.status
+
+  const description = ticket.description ?? ''
+  const isLongDescription = description.length > DESCRIPTION_PREVIEW_LENGTH
+  const shownDescription =
+    isLongDescription && !isDescriptionExpanded
+      ? `${description.slice(0, DESCRIPTION_PREVIEW_LENGTH).trimEnd()}…`
+      : description
 
   function handleStatusChange(event: ChangeEvent<HTMLSelectElement>) {
     const status = event.target.value
@@ -29,16 +46,7 @@ export function TicketListItem({ ticket }: TicketListItemProps) {
     }
 
     deleteTicket.reset()
-    // The API's update replaces the whole ticket, so the unchanged fields are sent along.
-    updateTicket.mutate({
-      id: ticket.id,
-      input: {
-        title: ticket.title,
-        description: ticket.description,
-        priority: ticket.priority,
-        status,
-      },
-    })
+    changeStatus.mutate({ id: ticket.id, status })
   }
 
   function handleDelete() {
@@ -46,7 +54,7 @@ export function TicketListItem({ ticket }: TicketListItemProps) {
       return
     }
 
-    updateTicket.reset()
+    changeStatus.reset()
     deleteTicket.mutate(ticket.id)
   }
 
@@ -56,13 +64,29 @@ export function TicketListItem({ ticket }: TicketListItemProps) {
         <h3 className="ticket__title">
           <span className="ticket__id">#{ticket.id}</span> {ticket.title}
         </h3>
-        {ticket.description && <p className="ticket__description">{ticket.description}</p>}
+        {description && (
+          <p className="ticket__description">
+            {shownDescription}{' '}
+            {isLongDescription && (
+              <button
+                type="button"
+                className="link-button"
+                aria-expanded={isDescriptionExpanded}
+                onClick={() => {
+                  setIsDescriptionExpanded(!isDescriptionExpanded)
+                }}
+              >
+                {isDescriptionExpanded ? 'Show less' : 'Show more'}
+              </button>
+            )}
+          </p>
+        )}
         <p className="ticket__meta">
           <span className={`badge badge--${ticket.priority}`}>
             {PRIORITY_LABELS[ticket.priority]} priority
           </span>
           <span>
-            Created <time dateTime={ticket.created_at}>{dateTimeFormat.format(new Date(ticket.created_at))}</time>
+            Created <time dateTime={ticket.created_at}>{formatDateTime(ticket.created_at)}</time>
           </span>
         </p>
       </div>

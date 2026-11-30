@@ -327,13 +327,21 @@ h2 {
 }
 
 .ticket__description {
-  display: -webkit-box;
-  overflow: hidden;
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  /* Keep the line breaks the author typed. */
+  white-space: pre-wrap;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .ticket__meta {

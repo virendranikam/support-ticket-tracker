@@ -16,6 +16,8 @@ interface FakeTicketApiOptions {
   listReplies?: Reply[]
   /** Reply for creating a ticket. Defaults to returning ticket 99. */
   createReply?: Reply
+  /** How many pages the default list reply reports. Defaults to 1. */
+  totalPages?: number
 }
 
 export function jsonReply(body: unknown, status = 200): Reply {
@@ -39,8 +41,8 @@ export function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
   }
 }
 
-function pageOf(tickets: Ticket[]): PagedResponse<Ticket> {
-  return { items: tickets, page: 1, page_size: 10, total_count: tickets.length, total_pages: 1 }
+function pageOf(tickets: Ticket[], totalPages: number): PagedResponse<Ticket> {
+  return { items: tickets, page: 1, page_size: 10, total_count: tickets.length, total_pages: totalPages }
 }
 
 function summaryOf(tickets: Ticket[]): TicketSummary {
@@ -63,7 +65,7 @@ function summaryOf(tickets: Ticket[]): TicketSummary {
  */
 export function stubTicketApi(options: FakeTicketApiOptions = {}) {
   const tickets = options.tickets ?? []
-  const listReplies = options.listReplies ?? [jsonReply(pageOf(tickets))]
+  const listReplies = options.listReplies ?? [jsonReply(pageOf(tickets, options.totalPages ?? 1))]
   const createReply = options.createReply ?? jsonReply(makeTicket({ id: 99 }), 201)
   const requests: RecordedRequest[] = []
   let listRequestCount = 0
@@ -85,8 +87,8 @@ export function stubTicketApi(options: FakeTicketApiOptions = {}) {
     if (method === 'POST') {
       return Promise.resolve(createReply())
     }
-    if (method === 'PUT') {
-      return Promise.resolve(jsonReply(body)())
+    if (method === 'PATCH') {
+      return Promise.resolve(jsonReply(makeTicket())())
     }
     return Promise.resolve(new Response(null, { status: 204 }))
   })
@@ -95,6 +97,9 @@ export function stubTicketApi(options: FakeTicketApiOptions = {}) {
 
   return {
     requests,
+    /** How many times exactly this URL was requested with GET. */
+    getCount: (url: string) =>
+      requests.filter((request) => request.method === 'GET' && request.url === url).length,
     /** The requests that changed data, as "METHOD url" strings. */
     writes: () =>
       requests

@@ -49,13 +49,6 @@ export interface CreateTicketInput {
   priority: TicketPriority
 }
 
-export interface UpdateTicketInput {
-  title: string
-  description: string | null
-  status: TicketStatus
-  priority: TicketPriority
-}
-
 export function isTicketStatus(value: string): value is TicketStatus {
   return TICKET_STATUSES.some((status) => status === value)
 }

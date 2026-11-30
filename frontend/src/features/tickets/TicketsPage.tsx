@@ -13,24 +13,40 @@ const PAGE_SIZE = 10
 const SEARCH_DEBOUNCE_MS = 300
 const NOTICE_DURATION_MS = 5000
 
+interface PageSelection {
+  page: number
+  /** The filter this page number was chosen under. */
+  status: TicketStatus | null
+  search: string
+}
+
 export function TicketsPage() {
   const [status, setStatus] = useState<TicketStatus | null>(null)
   const [searchInput, setSearchInput] = useState('')
-  const [page, setPage] = useState(1)
+  const [pageSelection, setPageSelection] = useState<PageSelection>({ page: 1, status: null, search: '' })
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const newTicketButtonRef = useRef<HTMLButtonElement>(null)
 
   // Wait until the user pauses typing, so the API is not called on every keystroke.
   const search = useDebouncedValue(searchInput.trim(), SEARCH_DEBOUNCE_MS)
+
+  // A page number only makes sense for the filter it was chosen under. As soon as the status or
+  // the search term changes, the list starts again from page 1, in the same request.
+  const page = pageSelection.status === status && pageSelection.search === search ? pageSelection.page : 1
+
   const ticketList = useTicketList({ status, search, page, pageSize: PAGE_SIZE })
   const totalPages = ticketList.data?.total_pages ?? 0
+
+  function goToPage(nextPage: number) {
+    setPageSelection({ page: nextPage, status, search })
+  }
 
   // The current page can fall off the end, for example after deleting the last ticket on the last
   // page. When the API reports fewer pages, move to the last one. Setting state while rendering is
   // safe here because the condition is false again on the next render.
   if (totalPages > 0 && page > totalPages) {
-    setPage(totalPages)
+    goToPage(totalPages)
   }
 
   useEffect(() => {
@@ -45,16 +61,6 @@ export function TicketsPage() {
     }
   }, [notice])
 
-  function handleSearchChange(value: string) {
-    setSearchInput(value)
-    setPage(1)
-  }
-
-  function handleStatusChange(value: TicketStatus | null) {
-    setStatus(value)
-    setPage(1)
-  }
-
   function closeForm() {
     setIsFormOpen(false)
     newTicketButtonRef.current?.focus()
@@ -64,11 +70,16 @@ export function TicketsPage() {
     closeForm()
     setNotice(`Ticket #${ticket.id} was created.`)
     // New tickets are listed first, so go to where the new ticket is.
-    setPage(1)
+    goToPage(1)
   }
 
   function renderTickets() {
-    if (ticketList.isPending) {
+    // "Placeholder" data is the previous page or filter, shown while the requested one loads.
+    // If that placeholder is empty, its "no tickets" message would be about the wrong request.
+    const isWaitingForFirstTickets =
+      ticketList.isPending || (ticketList.isPlaceholderData && ticketList.data.items.length === 0)
+
+    if (isWaitingForFirstTickets) {
       return (
         <p className="state-message" role="status">
           Loading tickets…
@@ -136,14 +147,12 @@ export function TicketsPage() {
       <main className="app__main">
         <SummaryPanel />
 
-        {isFormOpen && (
-          <CreateTicketForm onCreated={handleCreated} onCancel={closeForm} />
-        )}
+        {isFormOpen && <CreateTicketForm onCreated={handleCreated} onCancel={closeForm} />}
 
         <section className="panel" aria-labelledby="tickets-heading">
           <div className="panel__header">
             <h2 id="tickets-heading">Tickets</h2>
-            {ticketList.data && (
+            {ticketList.data && !ticketList.isPlaceholderData && (
               <p className="panel__count">
                 {ticketList.data.total_count} {ticketList.data.total_count === 1 ? 'ticket' : 'tickets'} found
               </p>
@@ -153,13 +162,13 @@ export function TicketsPage() {
           <TicketFilters
             search={searchInput}
             status={status}
-            onSearchChange={handleSearchChange}
-            onStatusChange={handleStatusChange}
+            onSearchChange={setSearchInput}
+            onStatusChange={setStatus}
           />
 
           {renderTickets()}
 
-          {totalPages > 1 && <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />}
+          {totalPages > 1 && <Pagination page={page} totalPages={totalPages} onPageChange={goToPage} />}
         </section>
       </main>
     </div>

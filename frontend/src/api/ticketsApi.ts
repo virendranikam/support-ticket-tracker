@@ -5,7 +5,6 @@ import type {
   Ticket,
   TicketStatus,
   TicketSummary,
-  UpdateTicketInput,
 } from './types.ts'
 
 const TICKETS_PATH = '/api/tickets'
@@ -45,8 +44,9 @@ export function createTicket(input: CreateTicketInput): Promise<Ticket> {
   return sendJson<Ticket>('POST', TICKETS_PATH, input)
 }
 
-export function updateTicket(id: number, input: UpdateTicketInput): Promise<Ticket> {
-  return sendJson<Ticket>('PUT', `${TICKETS_PATH}/${id}`, input)
+/** Changes only the status, so it cannot overwrite other fields that were edited elsewhere. */
+export function changeTicketStatus(id: number, status: TicketStatus): Promise<Ticket> {
+  return sendJson<Ticket>('PATCH', `${TICKETS_PATH}/${id}/status`, { status })
 }
 
 export async function deleteTicket(id: number): Promise<void> {

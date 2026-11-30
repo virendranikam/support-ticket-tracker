@@ -1,13 +1,13 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  changeTicketStatus,
   createTicket,
   deleteTicket,
   getTicketSummary,
   listTickets,
-  updateTicket,
   type TicketListParams,
 } from '../../api/ticketsApi.ts'
-import type { UpdateTicketInput } from '../../api/types.ts'
+import type { TicketStatus } from '../../api/types.ts'
 
 // Every ticket query key starts with 'tickets', so one invalidation refreshes both the list and
 // the summary after any change.
@@ -44,13 +44,13 @@ export function useCreateTicket() {
   })
 }
 
-// Update and delete refresh on failure too: the usual cause is that someone else changed or
-// deleted the ticket, and refreshing shows the user the current state.
+// Status changes and deletes refresh on failure too: the usual cause is that someone else changed
+// or deleted the ticket, and refreshing shows the user the current state.
 
-export function useUpdateTicket() {
+export function useChangeTicketStatus() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, input }: { id: number; input: UpdateTicketInput }) => updateTicket(id, input),
+    mutationFn: ({ id, status }: { id: number; status: TicketStatus }) => changeTicketStatus(id, status),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ticketKeys.all }),
   })
 }

@@ -142,7 +142,34 @@ describe('TicketsPage', () => {
     expect(await form.findByRole('alert')).toHaveTextContent('Title is required.')
   })
 
-  it("changes a ticket's status by sending the whole ticket with the new status", async () => {
+  it('starts again from page 1 when the filter or the search changes', async () => {
+    const api = stubTicketApi({ tickets: [makeTicket()], totalPages: 2 })
+    const user = renderPage()
+    await screen.findByRole('heading', { name: /Printer is offline/ })
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await waitFor(() => {
+      expect(api.getCount('/api/tickets?page=2&page_size=10')).toBe(1)
+    })
+
+    await user.type(screen.getByLabelText('Search by title'), 'printer')
+    await waitFor(() => {
+      expect(api.getCount('/api/tickets?page=1&page_size=10&search=printer')).toBe(1)
+    })
+
+    await user.selectOptions(screen.getByLabelText('Status'), 'Closed')
+    await waitFor(() => {
+      expect(api.getCount('/api/tickets?page=1&page_size=10&status=closed&search=printer')).toBe(1)
+    })
+
+    const urls = api.requests.map((request) => request.url)
+    // Page 2 belonged to the unfiltered list, so it is never combined with a new filter...
+    expect(urls.filter((url) => url.includes('page=2'))).toEqual(['/api/tickets?page=2&page_size=10'])
+    // ...and the unfiltered first page is not fetched again while the user is still typing.
+    expect(api.getCount('/api/tickets?page=1&page_size=10')).toBe(1)
+  })
+
+  it("changes a ticket's status by sending only the new status", async () => {
     const ticket = makeTicket({ id: 7, title: 'VPN keeps dropping', description: 'Since Friday', priority: 'high' })
     const api = stubTicketApi({ tickets: [ticket] })
     const user = renderPage()
@@ -150,17 +177,26 @@ describe('TicketsPage', () => {
     await user.selectOptions(await screen.findByLabelText('Status of ticket 7'), 'In progress')
 
     await waitFor(() => {
-      expect(api.requests.find((request) => request.method === 'PUT')).toEqual({
-        method: 'PUT',
-        url: '/api/tickets/7',
-        body: {
-          title: 'VPN keeps dropping',
-          description: 'Since Friday',
-          priority: 'high',
-          status: 'in_progress',
-        },
+      expect(api.requests.find((request) => request.method === 'PATCH')).toEqual({
+        method: 'PATCH',
+        url: '/api/tickets/7/status',
+        body: { status: 'in_progress' },
       })
     })
+  })
+
+  it('shortens a long description and lets the user read all of it', async () => {
+    const description = `${'Step one. '.repeat(30)}The last sentence.`
+    stubTicketApi({ tickets: [makeTicket({ description })] })
+    const user = renderPage()
+    const showMore = await screen.findByRole('button', { name: 'Show more' })
+
+    expect(screen.queryByText(/The last sentence\./)).not.toBeInTheDocument()
+
+    await user.click(showMore)
+
+    expect(screen.getByText(/The last sentence\./)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('deletes a ticket only after the user confirms', async () => {
