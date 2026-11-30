@@ -9,16 +9,16 @@ namespace TicketTracker.Application.Tickets;
 /// </summary>
 public sealed record UpdateTicketRequest
 {
-    [Required]
-    [StringLength(Ticket.TitleMaxLength)]
+    [Required(ErrorMessage = "Title is required.")]
+    [StringLength(Ticket.TitleMaxLength, ErrorMessage = "Title must be at most {1} characters.")]
     public string Title { get; init; } = string.Empty;
 
-    [StringLength(Ticket.DescriptionMaxLength)]
+    [StringLength(Ticket.DescriptionMaxLength, ErrorMessage = "Description must be at most {1} characters.")]
     public string? Description { get; init; }
 
-    [Required]
+    [Required(ErrorMessage = "Status is required.")]
     public TicketStatus? Status { get; init; }
 
-    [Required]
+    [Required(ErrorMessage = "Priority is required.")]
     public TicketPriority? Priority { get; init; }
 }

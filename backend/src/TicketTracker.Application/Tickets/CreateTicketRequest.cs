@@ -5,11 +5,11 @@ namespace TicketTracker.Application.Tickets;
 
 public sealed record CreateTicketRequest
 {
-    [Required]
-    [StringLength(Ticket.TitleMaxLength)]
+    [Required(ErrorMessage = "Title is required.")]
+    [StringLength(Ticket.TitleMaxLength, ErrorMessage = "Title must be at most {1} characters.")]
     public string Title { get; init; } = string.Empty;
 
-    [StringLength(Ticket.DescriptionMaxLength)]
+    [StringLength(Ticket.DescriptionMaxLength, ErrorMessage = "Description must be at most {1} characters.")]
     public string? Description { get; init; }
 
     /// <summary>Defaults to <c>open</c> when omitted.</summary>
