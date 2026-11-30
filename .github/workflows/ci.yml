@@ -116,6 +116,9 @@ jobs:
           curl --fail --silent --show-error http://localhost:3000/api/tickets | grep "Smoke test ticket"
           curl --fail --silent --show-error --output /dev/null http://localhost:3000/
 
+      - name: Check that Swagger is served by the API container
+        run: curl --fail --silent --show-error --output /dev/null http://localhost:5080/swagger/v1/swagger.json
+
       - name: Show container logs on failure
         if: failure()
         run: docker compose logs
