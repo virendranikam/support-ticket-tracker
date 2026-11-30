@@ -12,6 +12,8 @@
 services:
   db:
     image: mcr.microsoft.com/mssql/server:2022-latest
+    # SQL Server has no ARM image. Naming the platform lets Apple Silicon run it under emulation.
+    platform: linux/amd64
     environment:
       # Starting this container accepts the SQL Server licence terms.
       ACCEPT_EULA: "Y"
@@ -38,14 +40,15 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "5080:8080"
+      # Bound to this machine only: the API has no login.
+      - "127.0.0.1:5080:8080"
 
   web:
     build: ./frontend
     depends_on:
       - api
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80"
 
 volumes:
   db-data:

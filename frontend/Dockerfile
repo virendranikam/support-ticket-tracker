@@ -1,5 +1,5 @@
 # Build stage: install dependencies and produce the static production build.
-FROM node:24-alpine AS build
+FROM node:24-slim AS build
 WORKDIR /app
 
 # Copy the manifests first, so the dependency layer is reused until they change.
