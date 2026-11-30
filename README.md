@@ -1,5 +1,7 @@
 # Support Ticket Tracker
 
+[![CI](https://github.com/virendranikam/support-ticket-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/virendranikam/support-ticket-tracker/actions/workflows/ci.yml)
+
 A small web application that lets a support team create, find, update and close tickets.
 
 - **Backend:** C# 14, ASP.NET Core Web API on .NET 10, Entity Framework Core, SQL Server
@@ -332,8 +334,8 @@ assert exact `created_at` and `updated_at` values and move time forward.
 
 | Item | Status |
 | --- | --- |
-| Docker Compose setup | Included: [docker-compose.yml](docker-compose.yml) |
-| CI pipeline | Included: [.github/workflows/ci.yml](.github/workflows/ci.yml) |
+| Docker Compose setup | Done: [docker-compose.yml](docker-compose.yml). The CI pipeline builds it and creates a ticket through it. |
+| CI pipeline | Done: [.github/workflows/ci.yml](.github/workflows/ci.yml), GitHub Actions. |
 | JWT login | Not done. See below for how I would add it. |
 | Live deployment on Azure | Not done. |
 
