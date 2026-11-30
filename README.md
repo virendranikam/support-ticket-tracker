@@ -31,7 +31,7 @@ The other parts of the submission are in [REVIEW.md](REVIEW.md) (Part 2, code re
 You need:
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-- [Node.js](https://nodejs.org/) 22 or later (developed on 24)
+- [Node.js](https://nodejs.org/) 24 (the current LTS release)
 - SQL Server. On Windows, **LocalDB** works with no setup (it is installed with Visual Studio).
   Any other SQL Server works too, see the note below.
 
@@ -54,7 +54,7 @@ the migrations.
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -86,14 +86,25 @@ cd backend
 dotnet test
 ```
 
-59 tests. The API tests start the real application in memory and run against a real SQL Server:
+67 tests. The API tests start the real application in memory and run against a real SQL Server:
 they create a throwaway database from the migrations and drop it afterwards. They use LocalDB by
-default. To use another server, set `TICKET_TRACKER_TEST_SQL_SERVER` to a connection string without
-a database name.
+default, so on Windows there is nothing to set up.
+
+On macOS or Linux, or to use another server, start a SQL Server and point the tests at it with a
+connection string that has no database name. This is also what the CI pipeline does:
+
+```bash
+docker run --detach --name ticket-tracker-test-db --publish 1433:1433 \
+  --env ACCEPT_EULA=Y --env MSSQL_SA_PASSWORD='<choose a strong password>' \
+  mcr.microsoft.com/mssql/server:2022-latest
+
+export TICKET_TRACKER_TEST_SQL_SERVER="Server=localhost,1433;User Id=sa;Password=<the same password>;TrustServerCertificate=True"
+dotnet test
+```
 
 ```bash
 cd frontend
-npm test        # 22 tests
+npm test        # 24 tests
 npm run lint
 npm run build   # type-checks, then builds
 ```
@@ -111,7 +122,8 @@ docker compose up --build
 - Swagger UI: <http://localhost:5080/swagger>
 
 This is a local demo stack, not a production setup: the API runs in the Development environment
-and connects as `sa`. The CI pipeline starts this stack and creates a ticket through it on every push.
+and connects as `sa`, and both ports are bound to `localhost` only. The CI pipeline builds this
+stack and creates a ticket through it on every push to `main` and on every pull request.
 
 ## The API
 
@@ -123,6 +135,7 @@ All paths start with `/api/tickets`. Requests and responses are JSON with `snake
 | `GET` | `/api/tickets` | List tickets, newest first | `200` with one page | `400` |
 | `GET` | `/api/tickets/{id}` | View one ticket | `200` | `404` |
 | `PUT` | `/api/tickets/{id}` | Replace title, description, status and priority | `200` with the ticket | `400`, `404` |
+| `PATCH` | `/api/tickets/{id}/status` | Change only the status | `200` with the ticket | `400`, `404` |
 | `DELETE` | `/api/tickets/{id}` | Delete a ticket | `204` | `404` |
 | `GET` | `/api/tickets/summary` | Count tickets per status and per priority | `200` | |
 
@@ -152,7 +165,9 @@ A ticket:
 A list response wraps tickets in `{ "items": [...], "page": 1, "page_size": 20, "total_count": 13, "total_pages": 1 }`.
 
 Every error has a [ProblemDetails](https://www.rfc-editor.org/rfc/rfc9457) body
-(`application/problem+json`). Validation errors name the field:
+(`application/problem+json`). Validation errors are keyed by field name. The one exception is a
+value that cannot be read from the JSON body at all (an unknown status, or a number where text is
+expected): ASP.NET Core keys those by JSON path, for example `$.status`.
 
 ```json
 {
@@ -199,7 +214,7 @@ Where each concern lives:
 - **Rules about a ticket** (title required and at most 120 characters, text is trimmed, timestamps):
   the `Ticket` entity. It can only be changed through its constructor and `Update`, so no caller can
   put a ticket into an invalid state.
-- **Use cases** (create, list, view, update, delete, summary): `TicketService`.
+- **Use cases** (create, list, view, update, change status, delete, summary): `TicketService`.
 - **SQL** (filtering, searching, paging, grouping): `TicketRepository`.
 - **HTTP** (routes, status codes, JSON names, ProblemDetails): `TicketsController` and `Program.cs`.
 
@@ -213,14 +228,18 @@ ProblemDetails response automatically, which is exactly the error behaviour the 
 
 **Four small backend projects.** One entity does not need much architecture, and I kept each project
 small. Separate projects make the dependency direction a compile-time rule instead of a convention.
-I deliberately left two things out. `TicketService` has no interface, because there is one
-implementation and the controller depends inward on it. And there is no mapping library, because one
-`TicketResponse.From(ticket)` method does the job.
+I deliberately left two things out. `TicketService` has no interface: the controller is allowed
+to depend on the application layer directly, so an interface would add a file and no benefit.
+`ITicketRepository` exists for a different reason. It is the one place where the dependency has to
+point the other way, so that the use cases do not reference EF Core. And there is no mapping
+library, because one `TicketResponse.From(ticket)` method does the job.
 
 **The JSON contract is `snake_case`.** The brief names the fields `created_at`, `updated_at` and
-`in_progress`, so the API uses those names exactly, in the body and in the query string. One naming
-policy and one small enum converter do this. The converter also rejects numbers such as `"status": 1`
-and answers an unknown value with "Value must be one of: open, in_progress, closed."
+`in_progress`, so the API uses those names exactly, in the body and in the query string. This takes
+a naming policy, a small enum converter for the JSON body and a matching model binder for the query
+string, which share one helper so that a value is spelled the same way everywhere. The converter
+also rejects numbers such as `"status": 1` and answers an unknown value with "Value must be one of:
+open, in_progress, closed."
 
 **Data annotations for validation.** They are built in and need no extra package. The `Ticket`
 entity checks the same rules again, so they hold even if a future caller skips request validation.
@@ -266,9 +285,12 @@ assert exact `created_at` and `updated_at` values and move time forward.
    unbounded text field is an easy way to abuse an API.
 2. **Creating a ticket:** status defaults to `open` and priority to `medium` when they are left out.
    Both can be supplied.
-3. **Updating a ticket** replaces all four editable fields (`PUT`), so status and priority are
-   required. The frontend changes a status by sending the whole ticket with the new status.
-4. **Title and description are trimmed.** A title of only spaces is rejected.
+3. **Updating a ticket** with `PUT` replaces all four editable fields, so status and priority are
+   required. I added `PATCH /api/tickets/{id}/status` for the frontend's status dropdown. Without it,
+   a status change made from a list that is a few minutes old would resend the old title,
+   description and priority and silently undo someone else's edit.
+4. **Title and description are trimmed.** A title of only spaces is rejected. The length limits
+   apply to the text as it is sent, before trimming.
 5. **Timestamps** are set by the server in UTC. `updated_at` changes on every successful update.
 6. **Ids** are SQL Server identity integers. They are unique and increasing, but SQL Server does not
    guarantee they are consecutive.
@@ -291,7 +313,7 @@ assert exact `created_at` and `updated_at` values and move time forward.
 | 3 | Validation, status codes, ProblemDetails | Request models in [Application/Tickets](backend/src/TicketTracker.Application/Tickets), [Program.cs](backend/src/TicketTracker.Api/Program.cs) |
 | 4 | EF Core with SQL Server, migrations, async, dependency injection | [Infrastructure](backend/src/TicketTracker.Infrastructure) |
 | 5 | Summary endpoint computed in the database | [TicketRepository.CountByStatusAndPriorityAsync](backend/src/TicketTracker.Infrastructure/Persistence/TicketRepository.cs), verified by [TicketSummaryTests.cs](backend/tests/TicketTracker.Tests/Api/TicketSummaryTests.cs) |
-| 6 | At least 3 automated tests | 59 tests in [backend/tests](backend/tests/TicketTracker.Tests) |
+| 6 | At least 3 automated tests | 67 tests in [backend/tests](backend/tests/TicketTracker.Tests), plus 24 frontend tests |
 | 7 | Swagger/OpenAPI | <http://localhost:5080/swagger> |
 
 ### Frontend
@@ -310,8 +332,8 @@ assert exact `created_at` and `updated_at` values and move time forward.
 
 | Item | Status |
 | --- | --- |
-| Docker Compose setup | Done: [docker-compose.yml](docker-compose.yml) |
-| CI pipeline | Done: [.github/workflows/ci.yml](.github/workflows/ci.yml) |
+| Docker Compose setup | Included: [docker-compose.yml](docker-compose.yml) |
+| CI pipeline | Included: [.github/workflows/ci.yml](.github/workflows/ci.yml) |
 | JWT login | Not done. See below for how I would add it. |
 | Live deployment on Azure | Not done. |
 
@@ -326,10 +348,12 @@ assert exact `created_at` and `updated_at` values and move time forward.
 
 **Correctness when several people work at once**
 
-- **Optimistic concurrency.** Two agents can edit the same ticket and the last save wins. I would add
-  a `rowversion` column, return it as an `ETag`, and require `If-Match` on updates, answering `412`
+- **Optimistic concurrency.** A status change can no longer overwrite other fields, but two agents
+  who both send a full `PUT` for the same ticket still get "last save wins". I would add a
+  `rowversion` column, return it as an `ETag`, and require `If-Match` on updates, answering `412`
   when the ticket has changed.
-- A `PATCH` endpoint for status only, so a status change does not resend the other fields.
+- When a status change or delete fails because someone else already deleted the ticket, the list
+  refreshes and the ticket disappears, but the user is not told why.
 
 **Scale**
 
@@ -339,14 +363,16 @@ assert exact `created_at` and `updated_at` values and move time forward.
 
 **Product**
 
-- Editing title, description and priority in the UI. The API supports it; the UI only changes status.
+- Editing title, description and priority in the UI. The API supports it (`PUT`); the UI only
+  changes status.
 - Keeping the filter, search and page in the URL, so a view can be bookmarked and shared.
 
 **Operations**
 
 - Health check endpoints, structured logs with a correlation id, and OpenTelemetry traces.
 - Deployment to Azure App Service with Azure SQL, using a managed identity instead of a password,
-  and applying migrations from the pipeline with a migration bundle.
+  and applying migrations from the pipeline with a migration bundle. The API would also check its
+  configuration at startup instead of failing on the first request.
 - Browser end-to-end tests with Playwright.
 
 ## A note on AI assistance
