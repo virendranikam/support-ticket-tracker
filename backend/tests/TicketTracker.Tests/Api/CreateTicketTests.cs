@@ -110,5 +110,15 @@ public sealed class CreateTicketTests(TicketTrackerApiFactory factory) : ApiTest
         await ReadProblemAsync(response, HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task Create_WithoutABody_Returns400WithOneClearError()
+    {
+        var response = await Client.PostAsync("/api/tickets", JsonBody(string.Empty));
+
+        var problem = await ReadProblemAsync(response, HttpStatusCode.BadRequest);
+        var error = Assert.Single(problem.GetProperty("errors").EnumerateObject());
+        Assert.Equal("A non-empty request body is required.", error.Value[0].GetString());
+    }
+
     private static StringContent JsonBody(string json) => new(json, Encoding.UTF8, "application/json");
 }

@@ -29,13 +29,15 @@ builder.Services
     })
     .ConfigureApiBehaviorOptions(options =>
     {
-        // When a JSON body cannot be read, ASP.NET Core reports the real problem under a JSON path
-        // key such as "$.status" and also adds a misleading "The request field is required." error
-        // for the action parameter. Remove that second entry so the response names only the real problem.
+        // When a request body is missing or cannot be read, ASP.NET Core reports the real problem
+        // under an empty key (no body) or a JSON path key such as "$.status". It also adds a
+        // misleading "The request field is required." error for the action parameter. Remove that
+        // second entry so the response names only the real problem.
         var createValidationProblem = options.InvalidModelStateResponseFactory;
         options.InvalidModelStateResponseFactory = context =>
         {
-            if (context.ModelState.Keys.Any(key => key.StartsWith('$')))
+            var bodyWasNotRead = context.ModelState.Keys.Any(key => key.Length == 0 || key.StartsWith('$'));
+            if (bodyWasNotRead)
             {
                 var bodyParameters = context.ActionDescriptor.Parameters
                     .Where(parameter => parameter.BindingInfo?.BindingSource == BindingSource.Body);
