@@ -3,7 +3,6 @@ import type { PagedResponse, Ticket, TicketSummary } from '../api/types.ts'
 
 export interface RecordedRequest {
   method: string
-  /** Path and query string, for example `/api/tickets?page=1&page_size=10`. */
   url: string
   body: unknown
 }
@@ -12,13 +11,18 @@ type Reply = () => Response
 
 interface FakeTicketApiOptions {
   tickets?: Ticket[]
-  /** Replies for successive list requests. The last one repeats. Defaults to returning `tickets`. */
-  listReplies?: Reply[]
-  /** Reply for creating a ticket. Defaults to returning ticket 99. */
-  createReply?: Reply
-  /** How many pages the default list reply reports. Defaults to 1. */
   totalPages?: number
+  /** Replies to successive list requests. The last one repeats. */
+  listReplies?: Reply[]
+  /** Replies to successive summary requests. The last one repeats. */
+  summaryReplies?: Reply[]
+  detailReply?: Reply
+  createReply?: Reply
+  statusReply?: Reply
+  deleteReply?: Reply
 }
+
+const DETAIL_URL = /^\/api\/tickets\/\d+$/
 
 export function jsonReply(body: unknown, status = 200): Reply {
   return () =>
@@ -26,6 +30,10 @@ export function jsonReply(body: unknown, status = 200): Reply {
       status,
       headers: { 'Content-Type': 'application/json' },
     })
+}
+
+export function unreachableReply(): Reply {
+  return () => new Response(null, { status: 502 })
 }
 
 export function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
@@ -41,7 +49,7 @@ export function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
   }
 }
 
-function pageOf(tickets: Ticket[], totalPages: number): PagedResponse<Ticket> {
+export function pageOf(tickets: Ticket[], totalPages = 1): PagedResponse<Ticket> {
   return { items: tickets, page: 1, page_size: 10, total_count: tickets.length, total_pages: totalPages }
 }
 
@@ -59,48 +67,56 @@ function summaryOf(tickets: Ticket[]): TicketSummary {
   }
 }
 
-/**
- * Replaces `fetch` with a small stand-in for the ticket API and records every request, so a test
- * can assert exactly what the UI sent.
- */
+function inOrder(replies: Reply[]): Reply {
+  let used = 0
+  return () => {
+    const reply = replies[Math.min(used, replies.length - 1)]
+    used += 1
+    return reply()
+  }
+}
+
 export function stubTicketApi(options: FakeTicketApiOptions = {}) {
   const tickets = options.tickets ?? []
-  const listReplies = options.listReplies ?? [jsonReply(pageOf(tickets, options.totalPages ?? 1))]
-  const createReply = options.createReply ?? jsonReply(makeTicket({ id: 99 }), 201)
+  const listReply = inOrder(options.listReplies ?? [jsonReply(pageOf(tickets, options.totalPages))])
+  const summaryReply = inOrder(options.summaryReplies ?? [jsonReply(summaryOf(tickets))])
   const requests: RecordedRequest[] = []
-  let listRequestCount = 0
 
-  const fetchMock = vi.fn<typeof fetch>((input, init) => {
-    const method = init?.method ?? 'GET'
-    const url = typeof input === 'string' ? input : input.toString()
-    const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
-    requests.push({ method, url, body })
+  function replyTo({ method, url, body }: RecordedRequest): Response {
+    const ticket = tickets.find(({ id }) => url.split('/').includes(String(id))) ?? makeTicket()
 
-    if (method === 'GET' && url.startsWith('/api/tickets/summary')) {
-      return Promise.resolve(jsonReply(summaryOf(tickets))())
+    switch (method) {
+      case 'POST':
+        return (options.createReply ?? jsonReply(makeTicket({ id: 99 }), 201))()
+      case 'PATCH':
+        return (options.statusReply ?? jsonReply({ ...ticket, ...(body as object) }))()
+      case 'DELETE':
+        return (options.deleteReply ?? (() => new Response(null, { status: 204 })))()
+      default:
+        if (url.startsWith('/api/tickets/summary')) {
+          return summaryReply()
+        }
+        return DETAIL_URL.test(url) ? (options.detailReply ?? jsonReply(ticket))() : listReply()
     }
-    if (method === 'GET') {
-      const reply = listReplies[Math.min(listRequestCount, listReplies.length - 1)]
-      listRequestCount += 1
-      return Promise.resolve(reply())
-    }
-    if (method === 'POST') {
-      return Promise.resolve(createReply())
-    }
-    if (method === 'PATCH') {
-      return Promise.resolve(jsonReply(makeTicket())())
-    }
-    return Promise.resolve(new Response(null, { status: 204 }))
-  })
+  }
 
-  vi.stubGlobal('fetch', fetchMock)
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>((input, init) => {
+      const request = {
+        method: init?.method ?? 'GET',
+        url: typeof input === 'string' ? input : input.toString(),
+        body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
+      }
+      requests.push(request)
+      return Promise.resolve(replyTo(request))
+    }),
+  )
 
   return {
     requests,
-    /** How many times exactly this URL was requested with GET. */
     getCount: (url: string) =>
       requests.filter((request) => request.method === 'GET' && request.url === url).length,
-    /** The requests that changed data, as "METHOD url" strings. */
     writes: () =>
       requests
         .filter((request) => request.method !== 'GET')

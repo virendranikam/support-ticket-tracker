@@ -1,15 +1,12 @@
-/** The parts of the API's ProblemDetails error body that the UI uses. */
 interface ProblemDetails {
   title?: string
   detail?: string
-  /** Validation messages keyed by field name. */
   errors?: Record<string, string[]>
 }
 
-/** Status used when no HTTP response was received at all. */
 const NO_RESPONSE_STATUS = 0
+const UNREACHABLE_STATUSES = [NO_RESPONSE_STATUS, 502, 503, 504]
 
-/** An API call that failed. Its message is written for the user and is safe to display. */
 export class ApiError extends Error {
   readonly status: number
 
@@ -17,6 +14,10 @@ export class ApiError extends Error {
     super(message)
     this.name = 'ApiError'
     this.status = status
+  }
+
+  get isUnreachable(): boolean {
+    return UNREACHABLE_STATUSES.includes(this.status)
   }
 }
 
@@ -34,7 +35,6 @@ export async function sendJson<T>(method: 'POST' | 'PATCH', path: string, body: 
   return (await response.json()) as T
 }
 
-/** Sends a request and returns the response, or throws an {@link ApiError} if it did not succeed. */
 export async function sendRequest(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
@@ -44,8 +44,7 @@ export async function sendRequest(path: string, init: RequestInit = {}): Promise
     response = await fetch(path, { ...init, headers })
   } catch (error) {
     if (init.signal?.aborted) {
-      // The caller cancelled the request on purpose, for example because the user typed a new
-      // search term. That is not a failure to report, so pass the cancellation through.
+      // Cancelled by the caller, so there is no failure to report.
       throw error
     }
     throw new ApiError(
@@ -77,13 +76,15 @@ async function readProblemDetails(response: Response): Promise<ProblemDetails | 
     const body: unknown = await response.json()
     return typeof body === 'object' && body !== null ? (body as ProblemDetails) : undefined
   } catch {
-    // The body is empty or not JSON, for example an error page from a proxy.
-    // The caller then falls back to a generic message for the status code.
+    // Not JSON, for example an error page from a proxy.
     return undefined
   }
 }
 
 function fallbackMessage(status: number): string {
+  if (UNREACHABLE_STATUSES.includes(status)) {
+    return 'The ticket service is not responding. Please try again.'
+  }
   return status >= 500
     ? 'The server could not process the request. Please try again.'
     : `The request failed (HTTP ${status}).`

@@ -1,6 +1,3 @@
-// Typed models of the API's JSON contract. Field names are snake_case because that is what the
-// API sends; they are kept as-is so these types describe the wire format exactly.
-
 export const TICKET_STATUSES = ['open', 'in_progress', 'closed'] as const
 export type TicketStatus = (typeof TICKET_STATUSES)[number]
 
@@ -13,9 +10,7 @@ export interface Ticket {
   description: string | null
   status: TicketStatus
   priority: TicketPriority
-  /** ISO 8601 timestamp. */
   created_at: string
-  /** ISO 8601 timestamp. */
   updated_at: string
 }
 

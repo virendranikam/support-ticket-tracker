@@ -10,9 +10,7 @@ import type {
 const TICKETS_PATH = '/api/tickets'
 
 export interface TicketListParams {
-  /** `null` lists tickets of every status. */
   status: TicketStatus | null
-  /** Text the title must contain. An empty string means no search. */
   search: string
   page: number
   pageSize: number
@@ -36,6 +34,10 @@ export function listTickets(
   return getJson<PagedResponse<Ticket>>(`${TICKETS_PATH}?${query.toString()}`, signal)
 }
 
+export function getTicket(id: number, signal?: AbortSignal): Promise<Ticket> {
+  return getJson<Ticket>(`${TICKETS_PATH}/${id}`, signal)
+}
+
 export function getTicketSummary(signal?: AbortSignal): Promise<TicketSummary> {
   return getJson<TicketSummary>(`${TICKETS_PATH}/summary`, signal)
 }
@@ -44,7 +46,6 @@ export function createTicket(input: CreateTicketInput): Promise<Ticket> {
   return sendJson<Ticket>('POST', TICKETS_PATH, input)
 }
 
-/** Changes only the status, so it cannot overwrite other fields that were edited elsewhere. */
 export function changeTicketStatus(id: number, status: TicketStatus): Promise<Ticket> {
   return sendJson<Ticket>('PATCH', `${TICKETS_PATH}/${id}/status`, { status })
 }

@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { isTicketPriority, TICKET_PRIORITIES, type Ticket } from '../../api/types.ts'
+import { TICKET_PRIORITIES } from '../../api/types.ts'
+import { Dialog } from '../../components/Dialog.tsx'
 import { ErrorMessage } from '../../components/ErrorMessage.tsx'
+import { SegmentedControl } from '../../components/SegmentedControl.tsx'
+import { PriorityIcon } from './PriorityIcon.tsx'
 import {
   DESCRIPTION_MAX_LENGTH,
   TITLE_MAX_LENGTH,
@@ -11,13 +14,19 @@ import { PRIORITY_LABELS } from './ticketLabels.ts'
 import { useCreateTicket } from './ticketQueries.ts'
 
 interface CreateTicketFormProps {
-  onCreated: (ticket: Ticket) => void
-  onCancel: () => void
+  onCreated: () => void
+  onClose: () => void
 }
 
 const EMPTY_FORM: TicketFormValues = { title: '', description: '', priority: 'medium' }
 
-export function CreateTicketForm({ onCreated, onCancel }: CreateTicketFormProps) {
+const PRIORITY_OPTIONS = TICKET_PRIORITIES.map((priority) => ({
+  value: priority,
+  label: PRIORITY_LABELS[priority],
+  icon: <PriorityIcon priority={priority} />,
+}))
+
+export function CreateTicketForm({ onCreated, onClose }: CreateTicketFormProps) {
   const [values, setValues] = useState<TicketFormValues>(EMPTY_FORM)
   const [hasTriedToSubmit, setHasTriedToSubmit] = useState(false)
   const createTicket = useCreateTicket()
@@ -26,14 +35,11 @@ export function CreateTicketForm({ onCreated, onCancel }: CreateTicketFormProps)
   const descriptionInputRef = useRef<HTMLTextAreaElement>(null)
   const id = useId()
 
-  // The form appears because the user asked for it, so move the keyboard focus into it.
   useEffect(() => {
     titleInputRef.current?.focus()
   }, [])
 
-  // Errors stay hidden until the first submit attempt, then update as the user types.
   const errors = hasTriedToSubmit ? validateTicketForm(values) : {}
-  const titleLength = values.title.trim().length
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -60,93 +66,98 @@ export function CreateTicketForm({ onCreated, onCancel }: CreateTicketFormProps)
   }
 
   return (
-    <form
-      className="panel ticket-form"
-      aria-labelledby={`${id}-heading`}
-      noValidate
-      onSubmit={handleSubmit}
-    >
-      <h2 id={`${id}-heading`}>New ticket</h2>
+    <Dialog title="New ticket" variant="drawer" onClose={onClose}>
+      <form className="dialog__form" noValidate onSubmit={handleSubmit}>
+        <div className="dialog__body">
+          <div className="field">
+            <label className="field__label" htmlFor={`${id}-title`}>
+              Title
+            </label>
+            <input
+              ref={titleInputRef}
+              id={`${id}-title`}
+              type="text"
+              value={values.title}
+              placeholder="What is the problem?"
+              required
+              autoComplete="off"
+              aria-invalid={errors.title ? true : undefined}
+              aria-describedby={`${id}-title-error ${id}-title-count`}
+              onChange={(event) => {
+                setValues({ ...values, title: event.target.value })
+              }}
+            />
+            <div className="field__footer">
+              <p id={`${id}-title-error`} className="field__error">
+                {errors.title}
+              </p>
+              <CharacterCount id={`${id}-title-count`} length={values.title.trim().length} max={TITLE_MAX_LENGTH} />
+            </div>
+          </div>
 
-      <div className="field">
-        <label htmlFor={`${id}-title`}>
-          Title <span aria-hidden="true">*</span>
-        </label>
-        <input
-          ref={titleInputRef}
-          id={`${id}-title`}
-          type="text"
-          value={values.title}
-          onChange={(event) => {
-            setValues({ ...values, title: event.target.value })
-          }}
-          required
-          autoComplete="off"
-          aria-invalid={errors.title ? true : undefined}
-          aria-describedby={`${id}-title-error ${id}-title-count`}
-        />
-        <div className="field__footer">
-          <p id={`${id}-title-error`} className="field__error">
-            {errors.title}
-          </p>
-          <p
-            id={`${id}-title-count`}
-            className={titleLength > TITLE_MAX_LENGTH ? 'field__count field__count--over' : 'field__count'}
-          >
-            {titleLength}/{TITLE_MAX_LENGTH}
-          </p>
-        </div>
-      </div>
+          <div className="field">
+            <label className="field__label" htmlFor={`${id}-description`}>
+              Description <span>(optional)</span>
+            </label>
+            <textarea
+              ref={descriptionInputRef}
+              id={`${id}-description`}
+              rows={7}
+              value={values.description}
+              placeholder="What happened, who is affected, and what has been tried?"
+              aria-invalid={errors.description ? true : undefined}
+              aria-describedby={`${id}-description-error ${id}-description-count`}
+              onChange={(event) => {
+                setValues({ ...values, description: event.target.value })
+              }}
+            />
+            <div className="field__footer">
+              <p id={`${id}-description-error`} className="field__error">
+                {errors.description}
+              </p>
+              <CharacterCount
+                id={`${id}-description-count`}
+                length={values.description.trim().length}
+                max={DESCRIPTION_MAX_LENGTH}
+              />
+            </div>
+          </div>
 
-      <div className="field">
-        <label htmlFor={`${id}-description`}>Description</label>
-        <textarea
-          ref={descriptionInputRef}
-          id={`${id}-description`}
-          rows={4}
-          value={values.description}
-          onChange={(event) => {
-            setValues({ ...values, description: event.target.value })
-          }}
-          aria-invalid={errors.description ? true : undefined}
-          aria-describedby={`${id}-description-error`}
-        />
-        <p id={`${id}-description-error`} className="field__error">
-          {errors.description}
-        </p>
-        <p className="visually-hidden">Optional, up to {DESCRIPTION_MAX_LENGTH} characters.</p>
-      </div>
-
-      <div className="field field--narrow">
-        <label htmlFor={`${id}-priority`}>Priority</label>
-        <select
-          id={`${id}-priority`}
-          value={values.priority}
-          onChange={(event) => {
-            const priority = event.target.value
-            if (isTicketPriority(priority)) {
+          <SegmentedControl
+            legend="Priority"
+            options={PRIORITY_OPTIONS}
+            value={values.priority}
+            onChange={(priority) => {
               setValues({ ...values, priority })
-            }
-          }}
-        >
-          {TICKET_PRIORITIES.map((priority) => (
-            <option key={priority} value={priority}>
-              {PRIORITY_LABELS[priority]}
-            </option>
-          ))}
-        </select>
-      </div>
+            }}
+          />
 
-      {createTicket.isError && <ErrorMessage message={createTicket.error.message} />}
+          {createTicket.isError && <ErrorMessage message={createTicket.error.message} />}
+        </div>
 
-      <div className="ticket-form__actions">
-        <button type="submit" className="button button--primary" disabled={createTicket.isPending}>
-          {createTicket.isPending ? 'Creating…' : 'Create ticket'}
-        </button>
-        <button type="button" className="button" onClick={onCancel} disabled={createTicket.isPending}>
-          Cancel
-        </button>
-      </div>
-    </form>
+        <footer className="dialog__footer">
+          <button type="button" className="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="button button--primary" disabled={createTicket.isPending}>
+            {createTicket.isPending ? 'Creating…' : 'Create ticket'}
+          </button>
+        </footer>
+      </form>
+    </Dialog>
+  )
+}
+
+interface CharacterCountProps {
+  id: string
+  length: number
+  max: number
+}
+
+function CharacterCount({ id, length, max }: CharacterCountProps) {
+  return (
+    <p id={id} className={length > max ? 'field__count field__count--over' : 'field__count'}>
+      {length}/{max}
+    </p>
   )
 }

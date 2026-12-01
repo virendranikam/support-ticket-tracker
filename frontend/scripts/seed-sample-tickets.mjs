@@ -1,9 +1,3 @@
-// Creates a handful of sample tickets through the API, so the list, the pagination and the
-// summary have something to show. Optional: the application works without it.
-//
-//   npm run seed                              (API on http://localhost:5080)
-//   API_URL=http://localhost:3000 npm run seed
-
 const apiUrl = process.env.API_URL ?? 'http://localhost:5080'
 
 const sampleTickets = [

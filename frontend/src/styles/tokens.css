@@ -1,0 +1,58 @@
+:root {
+  color-scheme: light;
+
+  --font: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --control: 40px;
+
+  --canvas: #f1f5f6;
+  --surface: #ffffff;
+  --surface-sunken: #f5f8f9;
+  --surface-hover: #f8fafb;
+  --line: #e0e7ea;
+  --line-strong: #c5d0d5;
+  --ink: #10212b;
+  --ink-soft: #465863;
+  --ink-faint: #5d6f79;
+
+  --accent: #0b5d6b;
+  --accent-hover: #084854;
+  --accent-soft: #e2f1f3;
+  --on-accent: #ffffff;
+  --focus: #1583a0;
+
+  --danger: #b3261e;
+  --danger-hover: #8f1d17;
+  --danger-soft: #fdecea;
+  --on-danger: #ffffff;
+
+  --open-ink: #154f97;
+  --open-soft: #e6f0fc;
+  --progress-ink: #7a4900;
+  --progress-soft: #fdf1da;
+  --closed-ink: #0f6040;
+  --closed-soft: #e2f5ec;
+
+  --band: #0b2f39;
+  --band-glow: #15505e;
+  --band-line: rgb(255 255 255 / 12%);
+  --band-track: rgb(255 255 255 / 12%);
+  --band-ink: #f2f8f9;
+  --band-ink-soft: #a9c5cc;
+  --band-open: #3f8fe4;
+  --band-progress: #c78506;
+  --band-closed: #178f78;
+  --band-bar: #5fa9b8;
+
+  --backdrop: rgb(8 26 33 / 48%);
+  --shadow-sheet: 0 1px 2px rgb(11 47 57 / 6%), 0 18px 40px -20px rgb(11 47 57 / 28%);
+  --shadow-float: 0 2px 6px rgb(11 47 57 / 10%), 0 20px 48px -12px rgb(11 47 57 / 32%);
+}

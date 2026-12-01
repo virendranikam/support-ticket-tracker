@@ -3,17 +3,19 @@ import {
   changeTicketStatus,
   createTicket,
   deleteTicket,
+  getTicket,
   getTicketSummary,
   listTickets,
   type TicketListParams,
 } from '../../api/ticketsApi.ts'
-import type { TicketStatus } from '../../api/types.ts'
+import type { Ticket, TicketStatus } from '../../api/types.ts'
+import { useToast } from '../../hooks/useToast.ts'
+import { STATUS_LABELS } from './ticketLabels.ts'
 
-// Every ticket query key starts with 'tickets', so one invalidation refreshes both the list and
-// the summary after any change.
 const ticketKeys = {
   all: ['tickets'] as const,
   list: (params: TicketListParams) => ['tickets', 'list', params] as const,
+  detail: (id: number) => ['tickets', 'detail', id] as const,
   summary: ['tickets', 'summary'] as const,
 }
 
@@ -21,8 +23,15 @@ export function useTicketList(params: TicketListParams) {
   return useQuery({
     queryKey: ticketKeys.list(params),
     queryFn: ({ signal }) => listTickets(params, signal),
-    // Keep showing the current page while the next page or filter loads, instead of flashing empty.
     placeholderData: keepPreviousData,
+  })
+}
+
+export function useTicket(listedTicket: Ticket) {
+  return useQuery({
+    queryKey: ticketKeys.detail(listedTicket.id),
+    queryFn: ({ signal }) => getTicket(listedTicket.id, signal),
+    placeholderData: listedTicket,
   })
 }
 
@@ -33,32 +42,46 @@ export function useTicketSummary() {
   })
 }
 
-// The mutation callbacks return the invalidation promise. That keeps the mutation pending until
-// the refreshed data has arrived, so the UI never shows the old value in between.
+// Returning the invalidation promise keeps a mutation pending until the refreshed data arrives.
 
 export function useCreateTicket() {
   const queryClient = useQueryClient()
+  const showToast = useToast()
+
   return useMutation({
     mutationFn: createTicket,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ticketKeys.all }),
+    onSuccess: (ticket) => {
+      showToast(`Ticket #${ticket.id} was created.`)
+      return queryClient.invalidateQueries({ queryKey: ticketKeys.all })
+    },
   })
 }
 
-// Status changes and deletes refresh on failure too: the usual cause is that someone else changed
-// or deleted the ticket, and refreshing shows the user the current state.
-
 export function useChangeTicketStatus() {
   const queryClient = useQueryClient()
+  const showToast = useToast()
+
   return useMutation({
     mutationFn: ({ id, status }: { id: number; status: TicketStatus }) => changeTicketStatus(id, status),
+    onSuccess: (ticket) => {
+      showToast(`Ticket #${ticket.id} is now ${STATUS_LABELS[ticket.status].toLowerCase()}.`)
+    },
+    onError: (error) => {
+      showToast(`The status was not changed. ${error.message}`, 'error')
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ticketKeys.all }),
   })
 }
 
 export function useDeleteTicket() {
   const queryClient = useQueryClient()
+  const showToast = useToast()
+
   return useMutation({
     mutationFn: deleteTicket,
+    onSuccess: (_result, id) => {
+      showToast(`Ticket #${id} was deleted.`)
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ticketKeys.all }),
   })
 }

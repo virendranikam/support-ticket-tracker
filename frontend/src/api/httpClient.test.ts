@@ -68,13 +68,25 @@ describe('getJson', () => {
   })
 
   it('falls back to a generic message when the error body is not JSON', async () => {
-    stubFetch(new Response('<html>Bad Gateway</html>', { status: 502 }))
+    stubFetch(new Response('<html>Internal Server Error</html>', { status: 500 }))
 
     const error = await captureError(() => getJson('/api/tickets'))
 
     expect(error).toMatchObject({
       message: 'The server could not process the request. Please try again.',
-      status: 502,
+      status: 500,
+      isUnreachable: false,
+    })
+  })
+
+  it.each([502, 503, 504])('recognises HTTP %i as an unreachable service', async (status) => {
+    stubFetch(new Response(null, { status }))
+
+    const error = await captureError(() => getJson('/api/tickets'))
+
+    expect(error).toMatchObject({
+      message: 'The ticket service is not responding. Please try again.',
+      isUnreachable: true,
     })
   })
 
@@ -86,6 +98,7 @@ describe('getJson', () => {
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({
       message: 'Could not reach the server. Check your connection and try again.',
+      isUnreachable: true,
     })
   })
 

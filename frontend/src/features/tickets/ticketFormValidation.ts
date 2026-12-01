@@ -1,7 +1,6 @@
 import type { TicketPriority } from '../../api/types.ts'
 
-// These limits mirror the API's validation rules. The API still validates every request;
-// checking here only gives the user faster feedback.
+// Same limits as the API.
 export const TITLE_MAX_LENGTH = 120
 export const DESCRIPTION_MAX_LENGTH = 4000
 
