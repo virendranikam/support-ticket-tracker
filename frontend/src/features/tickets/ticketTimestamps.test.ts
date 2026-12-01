@@ -6,17 +6,17 @@ const NOW = new Date('2026-06-15T12:00:00Z')
 describe('formatRelativeTime', () => {
   it.each([
     ['2026-06-15T11:59:45Z', 'just now'],
-    ['2026-06-15T11:55:00Z', '5 minutes ago'],
-    ['2026-06-15T09:30:00Z', '2 hours ago'],
+    ['2026-06-15T11:55:00Z', '5 min. ago'],
+    ['2026-06-15T09:30:00Z', '2 hr. ago'],
     ['2026-06-14T11:00:00Z', '1 day ago'],
-    ['2026-06-01T12:00:00Z', '2 weeks ago'],
-    ['2025-06-01T12:00:00Z', '1 year ago'],
+    ['2026-06-01T12:00:00Z', '2 wk. ago'],
+    ['2025-06-01T12:00:00Z', '1 yr. ago'],
   ])('describes %s as "%s"', (timestamp, expected) => {
     expect(formatRelativeTime(timestamp, NOW)).toBe(expected)
   })
 
   it('reads the seven-digit fractions the API sends', () => {
-    expect(formatRelativeTime('2026-06-15T11:55:00.1234567+00:00', NOW)).toBe('4 minutes ago')
+    expect(formatRelativeTime('2026-06-15T11:55:00.1234567+00:00', NOW)).toBe('4 min. ago')
   })
 })
 

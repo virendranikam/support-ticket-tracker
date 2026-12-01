@@ -1,7 +1,7 @@
 const LOCALE = 'en'
 
 const dateTimeFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })
-const relativeTimeFormat = new Intl.RelativeTimeFormat(LOCALE)
+const relativeTimeFormat = new Intl.RelativeTimeFormat(LOCALE, { style: 'short' })
 
 const UNITS_IN_SECONDS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 31_536_000],
