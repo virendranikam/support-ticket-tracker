@@ -32,6 +32,7 @@ internal sealed class TicketEntityTypeConfiguration : IEntityTypeConfiguration<T
             .IsUnicode(false);
 
         builder.HasIndex(ticket => new { ticket.Status, ticket.Priority });
+        builder.HasIndex(ticket => new { ticket.Status, ticket.CreatedAt });
         builder.HasIndex(ticket => ticket.CreatedAt);
     }
 

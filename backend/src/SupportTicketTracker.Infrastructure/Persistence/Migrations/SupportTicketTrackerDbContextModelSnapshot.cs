@@ -61,6 +61,8 @@ namespace SupportTicketTracker.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CreatedAt");
 
+                    b.HasIndex("Status", "CreatedAt");
+
                     b.HasIndex("Status", "Priority");
 
                     b.ToTable("Tickets", null, t =>
