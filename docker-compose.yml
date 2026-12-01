@@ -24,7 +24,7 @@ services:
     build: ./backend
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__TicketTracker: "Server=db;Database=TicketTracker;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
+      ConnectionStrings__SupportTicketTracker: "Server=db;Database=SupportTicketTracker;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
     depends_on:
       db:
         condition: service_healthy

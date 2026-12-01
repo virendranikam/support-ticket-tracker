@@ -36,7 +36,7 @@ jobs:
             --publish 1433:1433 \
             mcr.microsoft.com/mssql/server:2022-latest
           echo "SQL_PASSWORD=$password" >> "$GITHUB_ENV"
-          echo "TICKET_TRACKER_TEST_SQL_SERVER=Server=localhost,1433;User Id=sa;Password=$password;TrustServerCertificate=True" >> "$GITHUB_ENV"
+          echo "SUPPORT_TICKET_TRACKER_TEST_SQL_SERVER=Server=localhost,1433;User Id=sa;Password=$password;TrustServerCertificate=True" >> "$GITHUB_ENV"
 
       - name: Restore
         run: dotnet restore
@@ -48,8 +48,8 @@ jobs:
         run: |
           dotnet tool restore
           dotnet ef migrations has-pending-model-changes \
-            --project src/TicketTracker.Infrastructure \
-            --startup-project src/TicketTracker.Api \
+            --project src/SupportTicketTracker.Infrastructure \
+            --startup-project src/SupportTicketTracker.Api \
             --configuration Release \
             --no-build
 

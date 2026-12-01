@@ -4,7 +4,7 @@
   "scripts": {
     "postinstall": "npm install --prefix frontend",
     "start": "concurrently --names api,web --prefix-colors cyan,green \"npm:start:api\" \"npm:start:web\"",
-    "start:api": "cd backend && dotnet run --project src/TicketTracker.Api",
+    "start:api": "cd backend && dotnet run --project src/SupportTicketTracker.Api",
     "start:web": "npm run dev --prefix frontend"
   },
   "devDependencies": {

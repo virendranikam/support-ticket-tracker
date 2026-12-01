@@ -47,7 +47,7 @@ npm start
 - The application: <http://localhost:5173>
 - Swagger UI: <http://localhost:5080/swagger>
 
-On first start in the Development environment the API creates the `TicketTracker` database and
+On first start in the Development environment the API creates the `SupportTicketTracker` database and
 applies the migrations. The frontend's dev server forwards `/api` requests to the API. If the page
 opens before the API is ready, it connects by itself a few seconds later.
 
@@ -60,7 +60,7 @@ npm run start:web
 
 > **Using a SQL Server other than LocalDB:** set the connection string in an environment variable
 > before starting the API, for example
-> `ConnectionStrings__TicketTracker="Server=localhost,1433;Database=TicketTracker;User Id=...;Password=...;TrustServerCertificate=True"`.
+> `ConnectionStrings__SupportTicketTracker="Server=localhost,1433;Database=SupportTicketTracker;User Id=...;Password=...;TrustServerCertificate=True"`.
 
 **2. Optional: add sample tickets**
 
@@ -72,13 +72,13 @@ npm run seed
 ### Migrations
 
 The migrations are in
-[backend/src/TicketTracker.Infrastructure/Persistence/Migrations](backend/src/TicketTracker.Infrastructure/Persistence/Migrations).
+[backend/src/SupportTicketTracker.Infrastructure/Persistence/Migrations](backend/src/SupportTicketTracker.Infrastructure/Persistence/Migrations).
 To apply them by hand instead of at startup:
 
 ```bash
 cd backend
 dotnet tool restore
-dotnet ef database update --project src/TicketTracker.Infrastructure --startup-project src/TicketTracker.Api
+dotnet ef database update --project src/SupportTicketTracker.Infrastructure --startup-project src/SupportTicketTracker.Api
 ```
 
 ## Run the tests
@@ -100,7 +100,7 @@ docker run --detach --name ticket-tracker-test-db --publish 1433:1433 \
   --env ACCEPT_EULA=Y --env MSSQL_SA_PASSWORD='<choose a strong password>' \
   mcr.microsoft.com/mssql/server:2022-latest
 
-export TICKET_TRACKER_TEST_SQL_SERVER="Server=localhost,1433;User Id=sa;Password=<the same password>;TrustServerCertificate=True"
+export SUPPORT_TICKET_TRACKER_TEST_SQL_SERVER="Server=localhost,1433;User Id=sa;Password=<the same password>;TrustServerCertificate=True"
 dotnet test
 ```
 
@@ -187,13 +187,13 @@ expected): ASP.NET Core keys those by JSON path, for example `$.status`.
 ```text
 backend/
   src/
-    TicketTracker.Domain/          The Ticket entity, status and priority. Depends on nothing.
-    TicketTracker.Application/     Use cases (TicketService), request and response models,
+    SupportTicketTracker.Domain/          The Ticket entity, status and priority. Depends on nothing.
+    SupportTicketTracker.Application/     Use cases (TicketService), request and response models,
                                    and the ITicketRepository interface.
-    TicketTracker.Infrastructure/  EF Core: DbContext, mapping, repository, migrations.
-    TicketTracker.Api/             Controllers, JSON contract, error handling, Swagger, wiring.
+    SupportTicketTracker.Infrastructure/  EF Core: DbContext, mapping, repository, migrations.
+    SupportTicketTracker.Api/             Controllers, JSON contract, error handling, Swagger, wiring.
   tests/
-    TicketTracker.Tests/           API tests against SQL Server, plus unit tests.
+    SupportTicketTracker.Tests/           API tests against SQL Server, plus unit tests.
 frontend/
   src/
     api/                 Typed models of the API contract and the fetch client.
@@ -318,12 +318,12 @@ assert exact `created_at` and `updated_at` values and move time forward.
 
 | # | Requirement | Where |
 | --- | --- | --- |
-| 1 | Create, list, view, update and delete endpoints | [TicketsController.cs](backend/src/TicketTracker.Api/Controllers/TicketsController.cs) |
-| 2 | Filter by status, search by title, pagination | [TicketRepository.GetPageAsync](backend/src/TicketTracker.Infrastructure/Persistence/TicketRepository.cs), [TicketListQuery.cs](backend/src/TicketTracker.Application/Tickets/TicketListQuery.cs) |
-| 3 | Validation, status codes, ProblemDetails | Request models in [Application/Tickets](backend/src/TicketTracker.Application/Tickets), [Program.cs](backend/src/TicketTracker.Api/Program.cs) |
-| 4 | EF Core with SQL Server, migrations, async, dependency injection | [Infrastructure](backend/src/TicketTracker.Infrastructure) |
-| 5 | Summary endpoint computed in the database | [TicketRepository.CountByStatusAndPriorityAsync](backend/src/TicketTracker.Infrastructure/Persistence/TicketRepository.cs), verified by [TicketSummaryTests.cs](backend/tests/TicketTracker.Tests/Api/TicketSummaryTests.cs) |
-| 6 | At least 3 automated tests | 69 tests in [backend/tests](backend/tests/TicketTracker.Tests), plus 41 frontend tests |
+| 1 | Create, list, view, update and delete endpoints | [TicketsController.cs](backend/src/SupportTicketTracker.Api/Controllers/TicketsController.cs) |
+| 2 | Filter by status, search by title, pagination | [TicketRepository.GetPageAsync](backend/src/SupportTicketTracker.Infrastructure/Persistence/TicketRepository.cs), [TicketListQuery.cs](backend/src/SupportTicketTracker.Application/Tickets/TicketListQuery.cs) |
+| 3 | Validation, status codes, ProblemDetails | Request models in [Application/Tickets](backend/src/SupportTicketTracker.Application/Tickets), [Program.cs](backend/src/SupportTicketTracker.Api/Program.cs) |
+| 4 | EF Core with SQL Server, migrations, async, dependency injection | [Infrastructure](backend/src/SupportTicketTracker.Infrastructure) |
+| 5 | Summary endpoint computed in the database | [TicketRepository.CountByStatusAndPriorityAsync](backend/src/SupportTicketTracker.Infrastructure/Persistence/TicketRepository.cs), verified by [TicketSummaryTests.cs](backend/tests/SupportTicketTracker.Tests/Api/TicketSummaryTests.cs) |
+| 6 | At least 3 automated tests | 69 tests in [backend/tests](backend/tests/SupportTicketTracker.Tests), plus 41 frontend tests |
 | 7 | Swagger/OpenAPI | <http://localhost:5080/swagger> |
 
 ### Frontend
