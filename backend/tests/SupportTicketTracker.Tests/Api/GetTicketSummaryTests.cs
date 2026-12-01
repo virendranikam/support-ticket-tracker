@@ -2,7 +2,7 @@ using System.Net;
 
 namespace SupportTicketTracker.Tests.Api;
 
-public sealed class TicketSummaryTests(SupportTicketTrackerApiFactory factory) : TicketApiTestBase(factory)
+public sealed class GetTicketSummaryTests(SupportTicketTrackerApiFactory factory) : TicketApiTestBase(factory)
 {
     [Fact]
     public async Task Summary_CountsTicketsPerStatusAndPerPriority()
@@ -53,6 +53,6 @@ public sealed class TicketSummaryTests(SupportTicketTrackerApiFactory factory) :
     {
         var response = await Client.GetAsync("/api/tickets/summary");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return await ReadAsync<TicketSummaryDto>(response);
+        return await ReadBodyAsync<TicketSummaryDto>(response);
     }
 }

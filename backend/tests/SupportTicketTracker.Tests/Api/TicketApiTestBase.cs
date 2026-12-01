@@ -28,10 +28,10 @@ public abstract class TicketApiTestBase(SupportTicketTrackerApiFactory factory) 
     {
         var response = await Client.PostAsJsonAsync("/api/tickets", new { title, description, status, priority });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return await ReadAsync<TicketDto>(response);
+        return await ReadBodyAsync<TicketDto>(response);
     }
 
-    protected static async Task<T> ReadAsync<T>(HttpResponseMessage response)
+    protected static async Task<T> ReadBodyAsync<T>(HttpResponseMessage response)
     {
         var body = await response.Content.ReadFromJsonAsync<T>(SnakeCaseJson);
         return body ?? throw new InvalidOperationException("The response body was empty.");

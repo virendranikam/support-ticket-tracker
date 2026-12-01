@@ -4,7 +4,7 @@ namespace SupportTicketTracker.Application.Tickets;
 
 public interface ITicketRepository
 {
-    Task AddAsync(Ticket ticket, CancellationToken cancellationToken);
+    Task CreateAsync(Ticket ticket, CancellationToken cancellationToken);
 
     Task<Ticket?> FindByIdAsync(int ticketId, CancellationToken cancellationToken);
 

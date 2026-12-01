@@ -20,7 +20,7 @@ public sealed class UpdateTicketTests(SupportTicketTrackerApiFactory factory) : 
         });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var updated = await ReadAsync<TicketDto>(response);
+        var updated = await ReadBodyAsync<TicketDto>(response);
         Assert.Equal("New title", updated.Title);
         Assert.Null(updated.Description);
         Assert.Equal("closed", updated.Status);
@@ -28,7 +28,7 @@ public sealed class UpdateTicketTests(SupportTicketTrackerApiFactory factory) : 
         Assert.Equal(created.CreatedAt, updated.CreatedAt);
         Assert.Equal(created.CreatedAt.AddHours(2), updated.UpdatedAt);
 
-        var stored = await ReadAsync<TicketDto>(await Client.GetAsync($"/api/tickets/{created.Id}"));
+        var stored = await ReadBodyAsync<TicketDto>(await Client.GetAsync($"/api/tickets/{created.Id}"));
         Assert.Equal(updated, stored);
     }
 
@@ -50,8 +50,46 @@ public sealed class UpdateTicketTests(SupportTicketTrackerApiFactory factory) : 
         var response = await Client.PutAsJsonAsync($"/api/tickets/{created.Id}", new { title = "Changed" });
 
         Assert.Equal(["priority", "status"], (await ReadInvalidFieldsAsync(response)).Order());
-        var stored = await ReadAsync<TicketDto>(await Client.GetAsync($"/api/tickets/{created.Id}"));
+        var stored = await ReadBodyAsync<TicketDto>(await Client.GetAsync($"/api/tickets/{created.Id}"));
         Assert.Equal(created, stored);
+    }
+
+    [Fact]
+    public async Task Update_WithoutADescription_ClearsIt()
+    {
+        var created = await CreateTicketAsync("Has a description", description: "Remove me");
+
+        var response = await Client.PutAsJsonAsync(
+            $"/api/tickets/{created.Id}",
+            new { title = created.Title, status = "open", priority = "low" });
+
+        Assert.Null((await ReadBodyAsync<TicketDto>(response)).Description);
+    }
+
+    [Fact]
+    public async Task Update_WithATitleOver120Characters_Returns400AndLeavesTheTicketUnchanged()
+    {
+        var created = await CreateTicketAsync("Valid title");
+
+        var response = await Client.PutAsJsonAsync(
+            $"/api/tickets/{created.Id}",
+            new { title = new string('a', 121), status = "open", priority = "low" });
+
+        Assert.Equal(["title"], await ReadInvalidFieldsAsync(response));
+        var stored = await ReadBodyAsync<TicketDto>(await Client.GetAsync($"/api/tickets/{created.Id}"));
+        Assert.Equal(created, stored);
+    }
+
+    [Theory]
+    [InlineData("done", "low")]
+    [InlineData("open", "urgent")]
+    public async Task Update_WithAnUnknownStatusOrPriority_Returns400(string status, string priority)
+    {
+        var created = await CreateTicketAsync("Valid title");
+
+        var response = await Client.PutAsJsonAsync($"/api/tickets/{created.Id}", new { title = "Title", status, priority });
+
+        await ReadProblemAsync(response, HttpStatusCode.BadRequest);
     }
 
     [Fact]

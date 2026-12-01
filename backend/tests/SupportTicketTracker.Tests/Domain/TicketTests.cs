@@ -47,6 +47,24 @@ public sealed class TicketTests
     }
 
     [Fact]
+    public void NewTicket_WithADescriptionOverTheMaximumLength_IsRejected()
+    {
+        var description = new string('a', Ticket.DescriptionMaxLength + 1);
+
+        Assert.Throws<ArgumentException>(
+            () => new Ticket("Title", description, TicketStatus.Open, TicketPriority.Low, CreatedAt));
+    }
+
+    [Fact]
+    public void NewTicket_WithAnUndefinedPriority_IsRejected()
+    {
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(
+            () => new Ticket("Title", null, TicketStatus.Open, (TicketPriority)42, CreatedAt));
+
+        Assert.Equal("priority", exception.ParamName);
+    }
+
+    [Fact]
     public void NewTicket_WithAnUndefinedStatus_IsRejected()
     {
         Assert.Throws<ArgumentOutOfRangeException>(

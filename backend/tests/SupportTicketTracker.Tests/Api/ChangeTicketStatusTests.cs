@@ -11,15 +11,15 @@ public sealed class ChangeTicketStatusTests(SupportTicketTrackerApiFactory facto
         var created = await CreateTicketAsync("VPN keeps dropping", priority: "high", description: "Since Friday");
         Factory.Clock.Advance(TimeSpan.FromMinutes(30));
 
-        var response = await PatchStatusAsync(created.Id, new { status = "in_progress" });
+        var response = await ChangeStatusAsync(created.Id, new { status = "in_progress" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var updated = await ReadAsync<TicketDto>(response);
+        var updated = await ReadBodyAsync<TicketDto>(response);
         Assert.Equal(
             created with { Status = "in_progress", UpdatedAt = created.CreatedAt.AddMinutes(30) },
             updated);
 
-        var stored = await ReadAsync<TicketDto>(await Client.GetAsync($"/api/tickets/{created.Id}"));
+        var stored = await ReadBodyAsync<TicketDto>(await Client.GetAsync($"/api/tickets/{created.Id}"));
         Assert.Equal(updated, stored);
     }
 
@@ -29,7 +29,7 @@ public sealed class ChangeTicketStatusTests(SupportTicketTrackerApiFactory facto
         var created = await CreateTicketAsync("Printer is offline");
         Factory.ExecutedSql.Clear();
 
-        await PatchStatusAsync(created.Id, new { status = "closed" });
+        await ChangeStatusAsync(created.Id, new { status = "closed" });
 
         var update = Assert.Single(Factory.ExecutedSql.Commands, sql => sql.Contains("UPDATE"));
         Assert.Contains("[Status]", update);
@@ -41,7 +41,7 @@ public sealed class ChangeTicketStatusTests(SupportTicketTrackerApiFactory facto
     [Fact]
     public async Task ChangeStatus_OfAnUnknownTicket_Returns404ProblemDetails()
     {
-        var response = await PatchStatusAsync(987654, new { status = "closed" });
+        var response = await ChangeStatusAsync(987654, new { status = "closed" });
 
         await ReadProblemAsync(response, HttpStatusCode.NotFound);
     }
@@ -51,7 +51,7 @@ public sealed class ChangeTicketStatusTests(SupportTicketTrackerApiFactory facto
     {
         var created = await CreateTicketAsync("Keep me open");
 
-        var response = await PatchStatusAsync(created.Id, new { });
+        var response = await ChangeStatusAsync(created.Id, new { });
 
         Assert.Equal(["status"], await ReadInvalidFieldsAsync(response));
     }
@@ -61,13 +61,13 @@ public sealed class ChangeTicketStatusTests(SupportTicketTrackerApiFactory facto
     {
         var created = await CreateTicketAsync("Keep me open");
 
-        var response = await PatchStatusAsync(created.Id, new { status = "done" });
+        var response = await ChangeStatusAsync(created.Id, new { status = "done" });
 
         await ReadProblemAsync(response, HttpStatusCode.BadRequest);
-        var stored = await ReadAsync<TicketDto>(await Client.GetAsync($"/api/tickets/{created.Id}"));
+        var stored = await ReadBodyAsync<TicketDto>(await Client.GetAsync($"/api/tickets/{created.Id}"));
         Assert.Equal(created, stored);
     }
 
-    private Task<HttpResponseMessage> PatchStatusAsync(int id, object body) =>
+    private Task<HttpResponseMessage> ChangeStatusAsync(int id, object body) =>
         Client.PatchAsJsonAsync($"/api/tickets/{id}/status", body);
 }

@@ -35,7 +35,7 @@ public sealed class UnexpectedErrorTests
 
     private sealed class FailingTicketRepository : ITicketRepository
     {
-        public Task AddAsync(Ticket ticket, CancellationToken cancellationToken) => throw Failure();
+        public Task CreateAsync(Ticket ticket, CancellationToken cancellationToken) => throw Failure();
 
         public Task<Ticket?> FindByIdAsync(int ticketId, CancellationToken cancellationToken) => throw Failure();
 

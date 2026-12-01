@@ -28,11 +28,11 @@ public static class ApiServiceCollectionExtensions
             })
             .ConfigureApiBehaviorOptions(options =>
             {
-                var createValidationProblem = options.InvalidModelStateResponseFactory;
+                var createDefaultResponse = options.InvalidModelStateResponseFactory;
                 options.InvalidModelStateResponseFactory = context =>
                 {
-                    UnreadableRequestBodyErrors.RemoveMissingParameterError(context);
-                    return createValidationProblem(context);
+                    UnreadableRequestBodyErrors.Clarify(context.ModelState, context.ActionDescriptor);
+                    return createDefaultResponse(context);
                 };
             });
 
@@ -42,6 +42,7 @@ public static class ApiServiceCollectionExtensions
     public static IServiceCollection AddProblemDetailsErrorHandling(this IServiceCollection services)
     {
         services.AddProblemDetails();
+        services.AddExceptionHandler<ClientDisconnectedExceptionHandler>();
         services.AddExceptionHandler<DatabaseUnavailableExceptionHandler>();
 
         return services;

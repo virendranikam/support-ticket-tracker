@@ -12,7 +12,7 @@ public sealed class GetTicketTests(SupportTicketTrackerApiFactory factory) : Tic
         var response = await Client.GetAsync($"/api/tickets/{created.Id}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(created, await ReadAsync<TicketDto>(response));
+        Assert.Equal(created, await ReadBodyAsync<TicketDto>(response));
     }
 
     [Fact]
@@ -23,6 +23,14 @@ public sealed class GetTicketTests(SupportTicketTrackerApiFactory factory) : Tic
         var problem = await ReadProblemAsync(response, HttpStatusCode.NotFound);
         Assert.Equal("Ticket not found", problem.GetProperty("title").GetString());
         Assert.Equal("No ticket with id 987654 exists.", problem.GetProperty("detail").GetString());
+    }
+
+    [Fact]
+    public async Task AnUnsupportedMethod_Returns405ProblemDetails()
+    {
+        var response = await Client.PatchAsync("/api/tickets/1", content: null);
+
+        await ReadProblemAsync(response, HttpStatusCode.MethodNotAllowed);
     }
 
     [Fact]

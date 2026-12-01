@@ -16,9 +16,10 @@ public sealed class SnakeCaseEnumModelBinder : IModelBinder
         bindingContext.ModelState.SetModelValue(bindingContext.ModelName, valueResult);
 
         var text = valueResult.FirstValue;
-        if (string.IsNullOrEmpty(text))
+        if (string.IsNullOrEmpty(text) && bindingContext.ModelMetadata.IsReferenceOrNullableType)
         {
             // Treat "?status=" like a missing parameter.
+            bindingContext.Result = ModelBindingResult.Success(model: null);
             return Task.CompletedTask;
         }
 

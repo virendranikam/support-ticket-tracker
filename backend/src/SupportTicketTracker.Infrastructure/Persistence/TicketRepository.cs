@@ -6,7 +6,7 @@ namespace SupportTicketTracker.Infrastructure.Persistence;
 
 internal sealed class TicketRepository(SupportTicketTrackerDbContext dbContext) : ITicketRepository
 {
-    public async Task AddAsync(Ticket ticket, CancellationToken cancellationToken)
+    public async Task CreateAsync(Ticket ticket, CancellationToken cancellationToken)
     {
         dbContext.Tickets.Add(ticket);
         await dbContext.SaveChangesAsync(cancellationToken);

@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace SupportTicketTracker.Domain.Tickets;
 
 public sealed class Ticket
@@ -49,7 +51,7 @@ public sealed class Ticket
 
     public void ChangeStatus(TicketStatus status, DateTimeOffset updatedAt)
     {
-        EnsureStatusIsDefined(status);
+        EnsureDefined(status);
 
         Status = status;
         UpdatedAt = updatedAt;
@@ -73,12 +75,8 @@ public sealed class Ticket
                 nameof(description));
         }
 
-        EnsureStatusIsDefined(status);
-
-        if (!Enum.IsDefined(priority))
-        {
-            throw new ArgumentOutOfRangeException(nameof(priority), priority, "Unknown ticket priority.");
-        }
+        EnsureDefined(status);
+        EnsureDefined(priority);
 
         Title = trimmedTitle;
         Description = trimmedDescription;
@@ -86,11 +84,12 @@ public sealed class Ticket
         Priority = priority;
     }
 
-    private static void EnsureStatusIsDefined(TicketStatus status)
+    private static void EnsureDefined<TEnum>(TEnum value, [CallerArgumentExpression(nameof(value))] string? parameterName = null)
+        where TEnum : struct, Enum
     {
-        if (!Enum.IsDefined(status))
+        if (!Enum.IsDefined(value))
         {
-            throw new ArgumentOutOfRangeException(nameof(status), status, "Unknown ticket status.");
+            throw new ArgumentOutOfRangeException(parameterName, value, $"Unknown {typeof(TEnum).Name} value.");
         }
     }
 }

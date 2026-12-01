@@ -54,12 +54,15 @@ public sealed class ListTicketsTests(SupportTicketTrackerApiFactory factory) : T
         await CreateTicketAsync("Disk is 100 GB");
         await CreateTicketAsync("Rename file_v2");
         await CreateTicketAsync("Rename fileXv2");
+        await CreateTicketAsync("Error [42] on save");
 
         var percentMatches = await ListAsync("/api/tickets?search=100%25");
         var underscoreMatches = await ListAsync("/api/tickets?search=file_v2");
 
         Assert.Equal("Disk is 100% full", Assert.Single(percentMatches.Items).Title);
         Assert.Equal("Rename file_v2", Assert.Single(underscoreMatches.Items).Title);
+        var bracketMatches = await ListAsync("/api/tickets?search=%5B42%5D");
+        Assert.Equal("Error [42] on save", Assert.Single(bracketMatches.Items).Title);
     }
 
     [Fact]
@@ -95,6 +98,26 @@ public sealed class ListTicketsTests(SupportTicketTrackerApiFactory factory) : T
     }
 
     [Fact]
+    public async Task List_WithTicketsCreatedAtTheSameMoment_ReturnsTheLatestIdFirst()
+    {
+        await CreateTicketAsync("First");
+        await CreateTicketAsync("Second");
+
+        var page = await ListAsync("/api/tickets");
+
+        Assert.Equal(["Second", "First"], page.Items.Select(ticket => ticket.Title));
+    }
+
+    [Fact]
+    public async Task List_WithAnEmptyStatus_DoesNotFilter()
+    {
+        await CreateTicketAsync("Open ticket", status: "open");
+        await CreateTicketAsync("Closed ticket", status: "closed");
+
+        Assert.Equal(2, (await ListAsync("/api/tickets?status=")).TotalCount);
+    }
+
+    [Fact]
     public async Task List_WithoutPagingParameters_UsesTheDefaultPageSize()
     {
         var page = await ListAsync("/api/tickets");
@@ -108,6 +131,8 @@ public sealed class ListTicketsTests(SupportTicketTrackerApiFactory factory) : T
     [InlineData("status=1", "status")]
     [InlineData("page=0", "page")]
     [InlineData("page=abc", "page")]
+    [InlineData("page=21474837", "page")]
+    [InlineData("page=99999999999", "page")]
     [InlineData("page_size=0", "page_size")]
     [InlineData("page_size=101", "page_size")]
     public async Task List_WithAnInvalidQuery_Returns400NamingTheParameter(string queryString, string expectedField)
@@ -129,6 +154,6 @@ public sealed class ListTicketsTests(SupportTicketTrackerApiFactory factory) : T
     {
         var response = await Client.GetAsync(url);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return await ReadAsync<TicketListDto>(response);
+        return await ReadBodyAsync<TicketListDto>(response);
     }
 }

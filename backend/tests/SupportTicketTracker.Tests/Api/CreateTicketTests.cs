@@ -13,7 +13,7 @@ public sealed class CreateTicketTests(SupportTicketTrackerApiFactory factory) : 
         var response = await Client.PostAsJsonAsync("/api/tickets", new { title = "  Printer is offline  " });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var created = await ReadAsync<TicketDto>(response);
+        var created = await ReadBodyAsync<TicketDto>(response);
         Assert.Equal("Printer is offline", created.Title);
         Assert.Null(created.Description);
         Assert.Equal("open", created.Status);
@@ -22,7 +22,7 @@ public sealed class CreateTicketTests(SupportTicketTrackerApiFactory factory) : 
         Assert.Equal(created.CreatedAt, created.UpdatedAt);
 
         Assert.NotNull(response.Headers.Location);
-        var stored = await ReadAsync<TicketDto>(await Client.GetAsync(response.Headers.Location));
+        var stored = await ReadBodyAsync<TicketDto>(await Client.GetAsync(response.Headers.Location));
         Assert.Equal(created, stored);
     }
 
@@ -37,7 +37,7 @@ public sealed class CreateTicketTests(SupportTicketTrackerApiFactory factory) : 
             priority = "high",
         });
 
-        var created = await ReadAsync<TicketDto>(response);
+        var created = await ReadBodyAsync<TicketDto>(response);
         Assert.Equal("VPN drops every 10 minutes", created.Title);
         Assert.Equal("Started after the router update.", created.Description);
         Assert.Equal("in_progress", created.Status);
@@ -72,7 +72,7 @@ public sealed class CreateTicketTests(SupportTicketTrackerApiFactory factory) : 
         var response = await Client.PostAsJsonAsync("/api/tickets", new { title = $"   {title}   " });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Equal(title, (await ReadAsync<TicketDto>(response)).Title);
+        Assert.Equal(title, (await ReadBodyAsync<TicketDto>(response)).Title);
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public sealed class CreateTicketTests(SupportTicketTrackerApiFactory factory) : 
         var response = await Client.PostAsJsonAsync("/api/tickets", new { title = new string('a', 121) });
 
         Assert.Equal(["title"], await ReadInvalidFieldsAsync(response));
-        var tickets = await ReadAsync<TicketListDto>(await Client.GetAsync("/api/tickets"));
+        var tickets = await ReadBodyAsync<TicketListDto>(await Client.GetAsync("/api/tickets"));
         Assert.Equal(0, tickets.TotalCount);
     }
 
@@ -129,6 +129,25 @@ public sealed class CreateTicketTests(SupportTicketTrackerApiFactory factory) : 
         var error = Assert.Single(problem.GetProperty("errors").EnumerateObject());
         Assert.Equal(expectedField, error.Name);
         Assert.Contains(expectedAllowedValues, error.Value[0].GetString());
+    }
+
+    [Fact]
+    public async Task Create_WithAWrongJsonType_Returns400WithoutNamingDotNetTypes()
+    {
+        var response = await Client.PostAsync("/api/tickets", JsonBody("""{"title":5}"""));
+
+        var problem = await ReadProblemAsync(response, HttpStatusCode.BadRequest);
+        var error = Assert.Single(problem.GetProperty("errors").EnumerateObject());
+        Assert.Equal("$.title", error.Name);
+        Assert.Equal("The value has the wrong type.", error.Value[0].GetString());
+    }
+
+    [Fact]
+    public async Task Create_WithAnUnsupportedContentType_Returns415ProblemDetails()
+    {
+        var response = await Client.PostAsync("/api/tickets", new StringContent("title=Plain text"));
+
+        await ReadProblemAsync(response, HttpStatusCode.UnsupportedMediaType);
     }
 
     [Fact]

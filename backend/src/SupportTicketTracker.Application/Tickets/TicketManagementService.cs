@@ -20,7 +20,7 @@ public sealed class TicketManagementService(
             request.Priority ?? DefaultPriority,
             timeProvider.GetUtcNow());
 
-        await ticketRepository.AddAsync(ticket, cancellationToken);
+        await ticketRepository.CreateAsync(ticket, cancellationToken);
 
         // Titles and descriptions can contain customer data, so only the id is logged.
         logger.LogInformation("Ticket {TicketId} created", ticket.Id);

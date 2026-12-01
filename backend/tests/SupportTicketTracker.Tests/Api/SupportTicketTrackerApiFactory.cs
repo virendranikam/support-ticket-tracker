@@ -12,7 +12,7 @@ namespace SupportTicketTracker.Tests.Api;
 
 public sealed class SupportTicketTrackerApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private const string ServerConnectionStringVariable = "SUPPORT_TICKET_TRACKER_TEST_SQL_SERVER";
+    private const string TestConnectionStringVariable = "SUPPORT_TICKET_TRACKER_TEST_CONNECTION_STRING";
 
     private const string LocalDbConnectionString = @"Server=(localdb)\MSSQLLocalDB;Trusted_Connection=True;";
 
@@ -61,10 +61,10 @@ public sealed class SupportTicketTrackerApiFactory : WebApplicationFactory<Progr
         });
     }
 
-    private static string BuildConnectionString()
+    public static string BuildConnectionString()
     {
         var serverConnectionString =
-            Environment.GetEnvironmentVariable(ServerConnectionStringVariable) ?? LocalDbConnectionString;
+            Environment.GetEnvironmentVariable(TestConnectionStringVariable) ?? LocalDbConnectionString;
 
         return new SqlConnectionStringBuilder(serverConnectionString)
         {
