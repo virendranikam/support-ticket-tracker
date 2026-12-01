@@ -16,10 +16,7 @@ export interface TicketListCriteria {
   pageSize: number
 }
 
-export function listTickets(
-  criteria: TicketListCriteria,
-  signal?: AbortSignal,
-): Promise<TicketListResponse> {
+export function listTickets(criteria: TicketListCriteria): Promise<TicketListResponse> {
   const queryString = new URLSearchParams({
     page: String(criteria.page),
     page_size: String(criteria.pageSize),
@@ -31,15 +28,15 @@ export function listTickets(
     queryString.set('search', criteria.titleSearchText)
   }
 
-  return getJson<TicketListResponse>(`${TICKETS_PATH}?${queryString.toString()}`, signal)
+  return getJson<TicketListResponse>(`${TICKETS_PATH}?${queryString.toString()}`)
 }
 
-export function getTicket(ticketId: number, signal?: AbortSignal): Promise<Ticket> {
-  return getJson<Ticket>(`${TICKETS_PATH}/${ticketId}`, signal)
+export function getTicket(ticketId: number): Promise<Ticket> {
+  return getJson<Ticket>(`${TICKETS_PATH}/${ticketId}`)
 }
 
-export function getTicketSummary(signal?: AbortSignal): Promise<TicketSummary> {
-  return getJson<TicketSummary>(`${TICKETS_PATH}/summary`, signal)
+export function getTicketSummary(): Promise<TicketSummary> {
+  return getJson<TicketSummary>(`${TICKETS_PATH}/summary`)
 }
 
 export function createTicket(request: CreateTicketRequest): Promise<Ticket> {

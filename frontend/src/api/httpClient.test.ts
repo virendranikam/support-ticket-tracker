@@ -106,13 +106,4 @@ describe('getJson', () => {
     expect(error.message).toBe('The ticket service took too long to answer.')
     expect(isServiceUnavailable(error)).toBe(true)
   })
-
-  it('lets a cancelled request surface as an abort, not as an API error', async () => {
-    const abortError = new DOMException('The operation was aborted.', 'AbortError')
-    stubFetchFailure(abortError)
-    const controller = new AbortController()
-    controller.abort()
-
-    await expect(getJson('/api/tickets', controller.signal)).rejects.toBe(abortError)
-  })
 })

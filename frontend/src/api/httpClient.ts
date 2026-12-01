@@ -32,8 +32,8 @@ export function isServiceUnavailable(error: Error | null): boolean {
   return error instanceof ApiError && SERVICE_UNAVAILABLE_STATUSES.includes(error.status)
 }
 
-export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await sendRequest(path, { signal })
+export async function getJson<T>(path: string): Promise<T> {
+  const response = await sendRequest(path)
   return (await response.json()) as T
 }
 
@@ -46,21 +46,16 @@ export async function sendJson<T>(method: 'POST' | 'PATCH', path: string, body: 
   return (await response.json()) as T
 }
 
-export async function sendRequest(path: string, init: RequestInit = {}): Promise<Response> {
+export async function sendRequest(path: string, init: Omit<RequestInit, 'signal'> = {}): Promise<Response> {
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
 
   const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-  const signal = init.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal
 
   let response: Response
   try {
-    response = await fetch(path, { ...init, headers, signal })
-  } catch (error) {
-    if (init.signal?.aborted) {
-      // Cancelled by the caller, so there is no failure to report.
-      throw error
-    }
+    response = await fetch(path, { ...init, headers, signal: timeoutSignal })
+  } catch {
     throw new ApiError(
       timeoutSignal.aborted
         ? 'The ticket service took too long to answer.'

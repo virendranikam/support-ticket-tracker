@@ -20,10 +20,13 @@ const ticketQueryKeys = {
   summary: ['tickets', 'summary'] as const,
 }
 
+// Requests are not cancelled when their result is no longer needed. They are small and fast, the
+// result stays in the cache, and StrictMode would otherwise cancel and repeat them on every page load.
+
 export function useTicketList(criteria: TicketListCriteria) {
   return useQuery({
     queryKey: ticketQueryKeys.list(criteria),
-    queryFn: ({ signal }) => listTickets(criteria, signal),
+    queryFn: () => listTickets(criteria),
     placeholderData: keepPreviousData,
   })
 }
@@ -31,7 +34,7 @@ export function useTicketList(criteria: TicketListCriteria) {
 export function useTicketDetails(listedTicket: Ticket) {
   return useQuery({
     queryKey: ticketQueryKeys.details(listedTicket.id),
-    queryFn: ({ signal }) => getTicket(listedTicket.id, signal),
+    queryFn: () => getTicket(listedTicket.id),
     placeholderData: listedTicket,
   })
 }
@@ -39,7 +42,7 @@ export function useTicketDetails(listedTicket: Ticket) {
 export function useTicketSummary() {
   return useQuery({
     queryKey: ticketQueryKeys.summary,
-    queryFn: ({ signal }) => getTicketSummary(signal),
+    queryFn: getTicketSummary,
   })
 }
 

@@ -1,6 +1,16 @@
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query'
-import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+  type RenderOptions,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createQueryClient } from '../../api/queryClient.ts'
 import { ToastProvider } from '../../components/ToastProvider.tsx'
@@ -15,7 +25,7 @@ import {
 } from '../../test/fakeTicketApi.ts'
 import { TicketsPage } from './TicketsPage.tsx'
 
-function renderPage() {
+function renderPage(options: Pick<RenderOptions, 'wrapper'> = {}) {
   const queryClient = createQueryClient(0)
   render(
     <QueryClientProvider client={queryClient}>
@@ -23,6 +33,7 @@ function renderPage() {
         <TicketsPage />
       </ToastProvider>
     </QueryClientProvider>,
+    options,
   )
   return { user: userEvent.setup(), queryClient }
 }
@@ -64,6 +75,37 @@ describe('the ticket list', () => {
     expect(summary.getByText('active ticket')).toBeInTheDocument()
     expect(summary.getByText('In progress').closest('li')).toHaveTextContent('In progress0 0%')
     expect(summary.getByText('High').closest('li')).toHaveTextContent('High1')
+  })
+
+  it('requests the tickets and the summary only once when React mounts the page twice', async () => {
+    const api = installFakeTicketApi({ tickets: [makeTicket()] })
+
+    renderPage({ wrapper: StrictMode })
+
+    expect(await findTicket(/Printer is offline/)).toBeInTheDocument()
+    expect(await screen.findByText('1 in total')).toBeInTheDocument()
+    expect(api.countGetRequests('/api/tickets?page=1&page_size=10')).toBe(1)
+    expect(api.countGetRequests('/api/tickets/summary')).toBe(1)
+  })
+
+  it('lets a request finish when the filter changes before it is answered', async () => {
+    const firstReply = delayedReply(jsonReply(ticketListOf([makeTicket({ title: 'Answered too late' })])))
+    const api = installFakeTicketApi({
+      listReplies: [firstReply.reply, jsonReply(ticketListOf([makeTicket({ title: 'VPN keeps dropping' })]))],
+    })
+    const { user } = renderPage()
+
+    await user.click(screen.getByRole('radio', { name: 'Closed' }))
+    expect(await findTicket(/VPN keeps dropping/)).toBeInTheDocument()
+
+    expect(api.cancelledRequests()).toEqual([])
+
+    await act(async () => {
+      firstReply.send()
+      await Promise.resolve()
+    })
+    expect(screen.getByRole('heading', { name: /VPN keeps dropping/ })).toBeInTheDocument()
+    expect(screen.queryByText('Answered too late')).not.toBeInTheDocument()
   })
 
   it('shows an error with a retry button when the API fails', async () => {

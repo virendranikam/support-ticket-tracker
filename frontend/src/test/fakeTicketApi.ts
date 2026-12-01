@@ -100,6 +100,7 @@ export function installFakeTicketApi(options: FakeTicketApiOptions = {}) {
   const listReply = inOrder(options.listReplies ?? [jsonReply(ticketListOf(tickets, options.totalPages))])
   const summaryReply = inOrder(options.summaryReplies ?? [jsonReply(summaryOf(tickets))])
   const requests: RecordedRequest[] = []
+  const signals = new Map<RecordedRequest, AbortSignal | null | undefined>()
 
   function replyTo(request: RecordedRequest) {
     const { method, url, body } = request
@@ -129,6 +130,7 @@ export function installFakeTicketApi(options: FakeTicketApiOptions = {}) {
         body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
       }
       requests.push(request)
+      signals.set(request, init?.signal)
       return replyTo(request)
     }),
   )
@@ -137,6 +139,8 @@ export function installFakeTicketApi(options: FakeTicketApiOptions = {}) {
     requests,
     countGetRequests: (url: string) =>
       requests.filter((request) => request.method === 'GET' && request.url === url).length,
+    cancelledRequests: () =>
+      requests.filter((request) => signals.get(request)?.aborted).map((request) => `${request.method} ${request.url}`),
     writeRequests: () =>
       requests
         .filter((request) => request.method !== 'GET')

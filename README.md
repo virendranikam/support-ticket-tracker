@@ -72,6 +72,11 @@ cd frontend
 npm run seed
 ```
 
+> **Debugging in Visual Studio:** reloading the page during a request, or staying at a breakpoint for
+> more than 30 seconds (the request timeout in the browser), cancels the request. Visual Studio may
+> then pause on a `TaskCanceledException`. The API handles it, so choose Continue, or clear
+> "Break when this exception type is user-unhandled" in the pop-up.
+
 ### Migrations
 
 The migrations are in
@@ -109,7 +114,7 @@ dotnet test
 
 ```bash
 cd frontend
-npm test        # 66 tests
+npm test        # 67 tests
 npm run lint
 npm run build   # type-checks, then builds
 ```
@@ -284,8 +289,9 @@ assert exact `created_at` and `updated_at` values and move time forward.
 
 **Frontend.**
 
-- **TanStack Query** handles caching, request cancellation and loading and error state, and
-  refreshes the list and summary after each change.
+- **TanStack Query** handles caching and loading and error state, and refreshes the list and summary
+  after each change. Requests are not cancelled when a filter changes: they are small and debounced,
+  and a late answer is only cached, never shown for another filter.
   Hand-written `useEffect` fetching would need the same logic and is easy to get subtly wrong, for
   example when a slow response for an old search term arrives after a newer one.
 - **Plain CSS** with design tokens, written mobile-first. The summary charts are a few CSS bars, so
@@ -337,7 +343,7 @@ assert exact `created_at` and `updated_at` values and move time forward.
 | 3 | Validation, status codes, ProblemDetails | Request models in [Application/Tickets](backend/src/SupportTicketTracker.Application/Tickets), [ApiServiceCollectionExtensions.cs](backend/src/SupportTicketTracker.Api/ApiServiceCollectionExtensions.cs), [ErrorHandling](backend/src/SupportTicketTracker.Api/ErrorHandling) |
 | 4 | EF Core with SQL Server, migrations, async, dependency injection | [Infrastructure](backend/src/SupportTicketTracker.Infrastructure) |
 | 5 | Summary endpoint computed in the database | [TicketRepository.CountByStatusAndPriorityAsync](backend/src/SupportTicketTracker.Infrastructure/Persistence/TicketRepository.cs), verified by [GetTicketSummaryTests.cs](backend/tests/SupportTicketTracker.Tests/Api/GetTicketSummaryTests.cs) |
-| 6 | At least 3 automated tests | 95 tests in [backend/tests](backend/tests/SupportTicketTracker.Tests), plus 66 frontend tests |
+| 6 | At least 3 automated tests | 95 tests in [backend/tests](backend/tests/SupportTicketTracker.Tests), plus 67 frontend tests |
 | 7 | Swagger/OpenAPI | <http://localhost:5080/swagger> |
 
 ### Frontend
