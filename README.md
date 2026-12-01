@@ -14,7 +14,7 @@ The other parts of the submission are in [REVIEW.md](REVIEW.md) (Part 2, code re
 
 | Desktop | Phone |
 | --- | --- |
-| <img src="docs/screenshot-desktop.jpg" alt="Ticket list and summary on a desktop screen" width="560"> | <img src="docs/screenshot-mobile.jpg" alt="Ticket list on a phone screen" width="220"> |
+| <img src="docs/desktop-light.png" alt="Ticket list and summary on a desktop screen" width="620"> | <img src="docs/phone.jpg" alt="Ticket list on a phone screen" width="220"> |
 
 ## Contents
 
@@ -37,32 +37,32 @@ You need:
 - SQL Server. On Windows, **LocalDB** works with no setup (it is installed with Visual Studio).
   Any other SQL Server works too, see the note below.
 
-**1. Start the API**
+**1. Start the API and the frontend together**, from the project folder:
 
 ```bash
-cd backend
-dotnet run --project src/TicketTracker.Api
+npm install
+npm start
 ```
 
-The API listens on <http://localhost:5080>, and Swagger UI is at <http://localhost:5080/swagger>.
-On first start in the Development environment it creates the `TicketTracker` database and applies
-the migrations.
+- The application: <http://localhost:5173>
+- Swagger UI: <http://localhost:5080/swagger>
+
+On first start in the Development environment the API creates the `TicketTracker` database and
+applies the migrations. The frontend's dev server forwards `/api` requests to the API. If the page
+opens before the API is ready, it connects by itself a few seconds later.
+
+To run them in separate terminals instead:
+
+```bash
+npm run start:api
+npm run start:web
+```
 
 > **Using a SQL Server other than LocalDB:** set the connection string in an environment variable
 > before starting the API, for example
 > `ConnectionStrings__TicketTracker="Server=localhost,1433;Database=TicketTracker;User Id=...;Password=...;TrustServerCertificate=True"`.
 
-**2. Start the frontend** (in a second terminal)
-
-```bash
-cd frontend
-npm ci
-npm run dev
-```
-
-Open <http://localhost:5173>. The dev server forwards `/api` requests to the API on port 5080.
-
-**3. Optional: add sample tickets**
+**2. Optional: add sample tickets**
 
 ```bash
 cd frontend
@@ -88,7 +88,7 @@ cd backend
 dotnet test
 ```
 
-67 tests. The API tests start the real application in memory and run against a real SQL Server:
+69 tests. The API tests start the real application in memory and run against a real SQL Server:
 they create a throwaway database from the migrations and drop it afterwards. They use LocalDB by
 default, so on Windows there is nothing to set up.
 
@@ -106,7 +106,7 @@ dotnet test
 
 ```bash
 cd frontend
-npm test        # 24 tests
+npm test        # 41 tests
 npm run lint
 npm run build   # type-checks, then builds
 ```
@@ -140,6 +140,8 @@ All paths start with `/api/tickets`. Requests and responses are JSON with `snake
 | `PATCH` | `/api/tickets/{id}/status` | Change only the status | `200` with the ticket | `400`, `404` |
 | `DELETE` | `/api/tickets/{id}` | Delete a ticket | `204` | `404` |
 | `GET` | `/api/tickets/summary` | Count tickets per status and per priority | `200` | |
+
+Every endpoint answers `503` when the database cannot be reached.
 
 List query parameters, all optional:
 
@@ -195,9 +197,10 @@ backend/
 frontend/
   src/
     api/                 Typed models of the API contract and the fetch client.
-    features/tickets/    The page, create form, list item, summary panel, queries, validation.
-    components/          Small shared components (error message, pagination).
-    hooks/               useDebouncedValue.
+    features/tickets/    The page, list, details, create form, summary, queries, validation.
+    components/          Shared components: dialog, toasts, segmented control, notices, pagination.
+    hooks/               useDebouncedValue, useToast.
+    styles/              Design tokens and the stylesheets.
 ```
 
 The backend projects reference each other in one direction only:
@@ -270,12 +273,17 @@ assert exact `created_at` and `updated_at` values and move time forward.
 
 **Frontend.**
 
-- **TanStack Query** is the only runtime dependency besides React. It handles caching, request
-  cancellation and loading and error state, and refreshes the list and summary after each change.
+- **TanStack Query** handles caching, request cancellation and loading and error state, and
+  refreshes the list and summary after each change.
   Hand-written `useEffect` fetching would need the same logic and is easy to get subtly wrong, for
   example when a slow response for an old search term arrives after a newer one.
-- **Plain CSS**, written mobile-first in one stylesheet. The summary chart is a few CSS bars, so no
-  chart library is needed.
+- **Plain CSS** with design tokens, written mobile-first. The summary charts are a few CSS bars, so
+  no chart library is needed. Dialogs are native `<dialog>` elements, which bring focus trapping and
+  Escape handling. The only other runtime dependencies are an icon set (lucide-react) and a
+  self-hosted font (Figtree).
+- **Failures stay visible and recoverable.** When the API cannot be reached, the page shows one
+  message and keeps retrying every five seconds. If tickets are already on screen they stay there,
+  marked as possibly out of date.
 - **No `any`.** TypeScript runs in strict mode and the linter (oxlint) treats explicit `any` as an
   error. The types in [frontend/src/api/types.ts](frontend/src/api/types.ts) mirror the API contract.
 - **Same origin.** The browser calls `/api` on the frontend's own origin (Vite proxies in
@@ -315,7 +323,7 @@ assert exact `created_at` and `updated_at` values and move time forward.
 | 3 | Validation, status codes, ProblemDetails | Request models in [Application/Tickets](backend/src/TicketTracker.Application/Tickets), [Program.cs](backend/src/TicketTracker.Api/Program.cs) |
 | 4 | EF Core with SQL Server, migrations, async, dependency injection | [Infrastructure](backend/src/TicketTracker.Infrastructure) |
 | 5 | Summary endpoint computed in the database | [TicketRepository.CountByStatusAndPriorityAsync](backend/src/TicketTracker.Infrastructure/Persistence/TicketRepository.cs), verified by [TicketSummaryTests.cs](backend/tests/TicketTracker.Tests/Api/TicketSummaryTests.cs) |
-| 6 | At least 3 automated tests | 67 tests in [backend/tests](backend/tests/TicketTracker.Tests), plus 24 frontend tests |
+| 6 | At least 3 automated tests | 69 tests in [backend/tests](backend/tests/TicketTracker.Tests), plus 41 frontend tests |
 | 7 | Swagger/OpenAPI | <http://localhost:5080/swagger> |
 
 ### Frontend
@@ -324,10 +332,10 @@ assert exact `created_at` and `updated_at` values and move time forward.
 | --- | --- | --- |
 | 1 | Ticket list with status filter and search | [TicketsPage.tsx](frontend/src/features/tickets/TicketsPage.tsx), [TicketFilters.tsx](frontend/src/features/tickets/TicketFilters.tsx) |
 | 2 | Create form with client-side validation | [CreateTicketForm.tsx](frontend/src/features/tickets/CreateTicketForm.tsx), [ticketFormValidation.ts](frontend/src/features/tickets/ticketFormValidation.ts) |
-| 3 | Change status and delete | [TicketListItem.tsx](frontend/src/features/tickets/TicketListItem.tsx) |
-| 4 | Loading and error states | [TicketsPage.tsx](frontend/src/features/tickets/TicketsPage.tsx), [ErrorMessage.tsx](frontend/src/components/ErrorMessage.tsx) |
+| 3 | Change status and delete | [StatusSelect.tsx](frontend/src/features/tickets/StatusSelect.tsx), [DeleteTicketDialog.tsx](frontend/src/features/tickets/DeleteTicketDialog.tsx) |
+| 4 | Loading and error states | [TicketList.tsx](frontend/src/features/tickets/TicketList.tsx), [ServiceUnavailable.tsx](frontend/src/components/ServiceUnavailable.tsx) |
 | 5 | Summary panel using the summary endpoint | [SummaryPanel.tsx](frontend/src/features/tickets/SummaryPanel.tsx) |
-| 6 | Works on desktop and mobile | [styles.css](frontend/src/styles.css), screenshots above |
+| 6 | Works on desktop and mobile | [styles](frontend/src/styles), screenshots above |
 | 7 | Typed models, no `any` | [types.ts](frontend/src/api/types.ts), [.oxlintrc.json](frontend/.oxlintrc.json) |
 
 ### Nice to have
@@ -354,8 +362,6 @@ assert exact `created_at` and `updated_at` values and move time forward.
   who both send a full `PUT` for the same ticket still get "last save wins". I would add a
   `rowversion` column, return it as an `ETag`, and require `If-Match` on updates, answering `412`
   when the ticket has changed.
-- When a status change or delete fails because someone else already deleted the ticket, the list
-  refreshes and the ticket disappears, but the user is not told why.
 
 **Scale**
 
