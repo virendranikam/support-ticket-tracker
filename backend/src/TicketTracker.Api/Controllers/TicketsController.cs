@@ -9,6 +9,7 @@ namespace TicketTracker.Api.Controllers;
 
 [ApiController]
 [Route("api/tickets")]
+[ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
 public sealed class TicketsController(TicketService ticketService) : ControllerBase
 {
     /// <summary>Creates a ticket.</summary>
@@ -29,7 +30,6 @@ public sealed class TicketsController(TicketService ticketService) : ControllerB
     /// <param name="search">Only return tickets whose title contains this text.</param>
     /// <param name="page">Page number, starting at 1.</param>
     /// <param name="pageSize">Number of tickets per page, from 1 to 100.</param>
-    /// <param name="cancellationToken">Cancels the request.</param>
     [HttpGet]
     [ProducesResponseType<PagedResponse<TicketResponse>>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]

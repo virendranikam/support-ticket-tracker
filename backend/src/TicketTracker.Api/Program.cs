@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.OpenApi;
+using TicketTracker.Api.ErrorHandling;
 using TicketTracker.Api.ModelBinding;
 using TicketTracker.Api.Serialization;
 using TicketTracker.Application.Tickets;
@@ -10,14 +11,11 @@ using TicketTracker.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// The API contract is snake_case throughout (created_at, in_progress, page_size), matching the
-// field names in the ticket data model. C# code keeps its usual PascalCase names.
 builder.Services
     .AddControllers(options =>
     {
         options.ModelBinderProviders.Insert(0, new SnakeCaseEnumModelBinderProvider());
 
-        // Validation errors are keyed by the JSON property name ("title"), not the C# one ("Title").
         options.ModelMetadataDetailsProviders.Add(
             new SystemTextJsonValidationMetadataProvider(JsonNamingPolicy.SnakeCaseLower));
     })
@@ -29,10 +27,8 @@ builder.Services
     })
     .ConfigureApiBehaviorOptions(options =>
     {
-        // When a request body is missing or cannot be read, ASP.NET Core reports the real problem
-        // under an empty key (no body) or a JSON path key such as "$.status". It also adds a
-        // misleading "The request field is required." error for the action parameter. Remove that
-        // second entry so the response names only the real problem.
+        // For an unreadable body MVC also reports the action parameter as missing. Keep only the
+        // real error, which has an empty key or a JSON path such as "$.status".
         var createValidationProblem = options.InvalidModelStateResponseFactory;
         options.InvalidModelStateResponseFactory = context =>
         {
@@ -52,8 +48,8 @@ builder.Services
         };
     });
 
-// Every error response (validation, not found, unhandled exception) has a ProblemDetails body.
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<DatabaseUnavailableHandler>();
 
 builder.Services.AddSwaggerGen(options =>
 {
@@ -78,8 +74,17 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 
-    // A convenience for local runs. Elsewhere, applying migrations is a deliberate deployment step.
-    await app.Services.MigrateDatabaseAsync();
+    try
+    {
+        await app.Services.MigrateDatabaseAsync();
+    }
+    catch (Exception exception) when (exception.IsDatabaseUnavailable())
+    {
+        app.Logger.LogCritical("The API cannot start because SQL Server is not reachable. {Reason}", exception.Message);
+        await app.DisposeAsync();
+        Environment.ExitCode = 1;
+        return;
+    }
 }
 else
 {

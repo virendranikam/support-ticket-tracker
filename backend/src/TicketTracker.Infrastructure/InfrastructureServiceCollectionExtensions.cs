@@ -10,6 +10,10 @@ public static class InfrastructureServiceCollectionExtensions
 {
     public const string ConnectionStringName = "TicketTracker";
 
+    private const int MaxRetries = 3;
+
+    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(2);
+
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
         services.AddDbContext<TicketTrackerDbContext>((serviceProvider, options) =>
@@ -20,8 +24,9 @@ public static class InfrastructureServiceCollectionExtensions
                 ?? throw new InvalidOperationException(
                     $"Connection string '{ConnectionStringName}' is not configured.");
 
-            // Retries transient faults, which are routine on cloud databases such as Azure SQL.
-            options.UseSqlServer(connectionString, sqlServer => sqlServer.EnableRetryOnFailure());
+            options.UseSqlServer(
+                connectionString,
+                sqlServer => sqlServer.EnableRetryOnFailure(MaxRetries, MaxRetryDelay, errorNumbersToAdd: null));
         });
 
         services.AddScoped<ITicketRepository, TicketRepository>();
