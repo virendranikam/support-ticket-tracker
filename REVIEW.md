@@ -32,7 +32,7 @@ the injection has already been used.
 | 2 | Critical | **Hard-coded production credentials, and they are for `sa`.** | Everyone with access to the repository, its history, a build log or a decompiled DLL has the production administrator password. `sa` breaks least privilege: the application only needs to read and write a few tables. The connection string also cannot differ per environment. |
 | 3 | Critical | **`Create` swallows every exception and returns `200 OK`.** | When the save fails (constraint violation, timeout, database down), the caller is told the order was created. The order is silently lost and nothing is logged, so nobody finds out until a customer complains. |
 | 4 | Critical | **No authentication or authorization** is visible on the controller. | Unless a global policy exists elsewhere, anyone who can reach the API can read any customer's orders by name and create orders. |
-| 5 | High | **Over-posting.** `Create` binds the request body straight to the `Order` entity. | The client controls every property of the entity, including ones it must never set, such as `Id`, `Total` or `Tax`. `[ApiController]` rejects malformed JSON, but nothing checks the values: a negative total or an empty customer name is saved. |
+| 5 | High | **Over-posting.** `Create` binds the request body straight to the `Order` entity. | The client controls every property of the entity, including ones it must never set, such as `Id` or `Tax`, and it can post a `Total` that matches nothing that was ordered. `[ApiController]` rejects malformed JSON, but nothing checks the values: a negative total or an empty customer name is saved. |
 | 6 | High | **Nothing is disposed.** `SqlConnection`, `SqlCommand`, `SqlDataReader`, the `ShopDbContext` and each `HttpClient` are never closed. | Connections return to the pool only when the garbage collector gets to them. Under load, or whenever an exception is thrown mid-loop, the pool runs out and every request starts failing with timeouts. |
 | 7 | High | **A new `HttpClient` per row.** | Each instance has its own connection pool and none is ever disposed, so every row leaves an open connection behind until the garbage collector finalises it. A search that returns many rows can exhaust the machine's sockets. `HttpClient` is meant to be shared, through `IHttpClientFactory`. |
 | 8 | High | **`.Result` blocks a thread on an async call**, and all database calls are synchronous. | Each request holds a thread-pool thread for its whole duration. Under load the pool is starved and the whole service slows down, not just this endpoint. |
@@ -41,11 +41,11 @@ the injection has already been used.
 | 11 | Medium | **Fragile parsing.** `decimal.Parse(rate)` uses the server's culture, and `(int)reader["Id"]` and `(decimal)reader["Total"]` throw on `NULL`. | On a server with a German or French culture, `"12.50"` is read as 1250 or throws. An unexpected response body from the tax service throws a `FormatException`. A wrong tax amount is a money bug. |
 | 12 | Medium | **`new ShopDbContext()` instead of dependency injection.** | The context ignores the application's configuration, has no managed lifetime, and cannot be replaced in tests. The same goes for `new SqlConnection` and `new HttpClient`: the controller cannot be unit tested. |
 | 13 | Medium | **No `CancellationToken`.** | When the client disconnects, the server keeps querying and calling the tax service for nothing. |
-| 14 | Low | **Wrong HTTP semantics.** `Create` returns `200` with no body instead of `201` with the new order. There are no validation rules, so input that is well-formed but wrong never produces a `400`. | Clients cannot learn the id of what they created, and cannot tell a bad request from a server failure. |
-| 15 | Low | **The entity is the API contract.** `Search` returns `List<Order>`, with only `Id`, `Total` and `Tax` filled in. | Every other property of `Order` is serialised with a default value (`null`, `0`), which looks like real data to a client. Every column added to the table is exposed automatically, and the database cannot change without breaking the API. |
-| 16 | Low | **Everything is in the controller,** and it mixes raw ADO.NET with EF Core. | Data access, an external call and business logic in one method are hard to read, test and reuse. Two data-access styles for one table double the maintenance. |
-| 17 | Low | **A customer name in the query string.** | Personal data ends up in access logs and browser history. Worth a conversation: searching by customer id avoids it. |
-| 18 | Low | **Naming.** A variable called `rate` is stored in `Tax`. | It is unclear whether the tax service returns a rate or an amount. That ambiguity is how tax bugs start. |
+| 14 | Medium | **Naming hides the meaning.** A variable called `rate` is stored in `Tax`. | It is unclear whether the tax service returns a rate or an amount. If it is a rate, every order shows the wrong tax. |
+| 15 | Low | **Wrong HTTP semantics.** `Create` returns `200` with no body instead of `201` with the new order. There are no validation rules, so input that is well-formed but wrong never produces a `400`. | Clients cannot learn the id of what they created, and cannot tell a bad request from a server failure. |
+| 16 | Low | **The entity is the API contract.** `Search` returns `List<Order>`, with only `Id`, `Total` and `Tax` filled in. | Every other property of `Order` is serialised with a default value (`null`, `0`), which looks like real data to a client. Every column added to the table is exposed automatically, and the database cannot change without breaking the API. |
+| 17 | Low | **Everything is in the controller,** and it mixes raw ADO.NET with EF Core. | Data access, an external call and business logic in one method are hard to read, test and reuse. Two data-access styles for one table double the maintenance. |
+| 18 | Low | **A customer name in the query string.** | Personal data ends up in access logs and browser history. Worth a conversation: searching by customer id avoids it. |
 | 19 | Low | **The tax service URL is hard-coded.** | It cannot differ between development, test and production, and changing it needs a new release. |
 
 One design question for the author, beyond the bugs: **should tax be looked up at read time at
@@ -60,19 +60,25 @@ the read-time lookup, because I do not know the reason for it, but I would raise
 - **2:** Read the connection string from configuration. In production it comes from a secret store such as Azure Key Vault, or better, use a managed identity so there is no password. Give the application a login that can only read and write its own tables.
 - **3:** Remove the `try`/`catch`. Let the exception reach the global exception handler, which logs it and returns a `500` ProblemDetails response.
 - **4:** Add `[Authorize]` with a policy per action.
-- **5, 14, 15:** Accept a `CreateOrderRequest` with only the fields a client may set, validate it, and return `201 Created` with a response model.
+- **5, 15, 16:** Accept a `CreateOrderRequest` with only the fields a client may set, validate it, and return `201 Created` with a response model.
 - **6, 12:** Inject `ShopDbContext`. The container creates one per request and disposes it.
 - **7, 8, 9, 13, 19:** Use a typed `HttpClient` from `IHttpClientFactory`, with its base address from configuration, a short timeout and a resilience policy. Make everything `async` and pass the `CancellationToken`. Finish the database query first, then call the tax service concurrently for one page of orders.
 - **10:** Select only the needed columns and add paging with a maximum page size.
 - **11:** Parse with `CultureInfo.InvariantCulture` and handle an unexpected value explicitly.
-- **16:** Move the work into a service. The controller only translates between HTTP and the service.
+- **14:** Confirm with the tax service's owner what it returns, and name the variable after that. The rewrite assumes an amount and calls it `tax`.
+- **17:** Move the work into a service. The controller only translates between HTTP and the service.
+- **18:** Search by customer id instead of by name. The rewrite keeps the name so that existing clients still work, and I would plan the change with them.
 
 ### Rewritten version
 
 Assumptions:
 
 - `Order` has `Id`, `CustomerName`, `Total` and `Tax`, and the tax service returns a plain decimal
-  number such as `12.50`.
+  number such as `12.50`, which is an amount.
+- The client may send `Total`, because the sample has no order lines to calculate it from. With order
+  lines, the server should calculate it.
+- `TaxService:BaseUrl` ends with a slash, for example `https://api.example.com/`. Without it, a
+  relative path replaces the last segment of the base address.
 - `ShopDbContext` gets a constructor that takes `DbContextOptions<ShopDbContext>`. The sample's
   parameterless `new ShopDbContext()` cannot be configured by the container.
 - Authentication (for example JWT bearer) is already configured, with two authorization policies,
@@ -151,11 +157,14 @@ public sealed class OrderService(ShopDbContext dbContext, ITaxClient taxClient, 
         OrderSearchQuery query,
         CancellationToken cancellationToken)
     {
+        // Create stores the name trimmed, so the search trims it too.
+        var customerName = query.Customer.Trim();
+
         // EF Core sends the customer name as a SQL parameter, so it can never run as SQL.
         // Only the two needed columns are read, and only one page of rows.
         var orders = await dbContext.Orders
             .AsNoTracking()
-            .Where(order => order.CustomerName == query.Customer)
+            .Where(order => order.CustomerName == customerName)
             .OrderByDescending(order => order.Id)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
@@ -304,8 +313,8 @@ WHERE o.OrderDate >= @fromDate
   AND NOT EXISTS (SELECT 1 FROM dbo.Refunds AS r WHERE r.OrderId = o.Id)
   -- Keyset paging: continue after the last row of the previous page.
   AND (@lastOrderDate IS NULL
-       OR o.OrderDate < @lastOrderDate
-       OR (o.OrderDate = @lastOrderDate AND o.Id < @lastOrderId))
+       OR (o.OrderDate <= @lastOrderDate
+           AND (o.OrderDate < @lastOrderDate OR o.Id < @lastOrderId)))
 ORDER BY o.OrderDate DESC, o.Id DESC
 OPTION (RECOMPILE);
 ```
@@ -329,6 +338,8 @@ What changed and why:
   `@lastOrderDate IS NULL` branch.
 - **The name filter** (problem 3) still starts with a wildcard, because the requirement is "name
   contains". See the options below.
+- **Parameters for the period and `dbo.` prefixes** (problem 9), so the report works for any year and
+  always reads the intended tables.
 
 ### Indexes I would consider
 
