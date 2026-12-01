@@ -17,7 +17,7 @@ public sealed class DatabaseUnavailableExceptionHandler(
             return false;
         }
 
-        logger.LogError(exception, "The database could not be reached");
+        logger.LogError(exception, "The database is not available");
 
         httpContext.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
@@ -27,7 +27,7 @@ public sealed class DatabaseUnavailableExceptionHandler(
             {
                 Status = StatusCodes.Status503ServiceUnavailable,
                 Title = "Service unavailable",
-                Detail = "The ticket database cannot be reached. Please try again in a moment.",
+                Detail = "The ticket database is not available. Please try again in a moment.",
             },
         });
     }
