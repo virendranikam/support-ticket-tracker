@@ -1,68 +1,16 @@
-using System.Text.Json;
-using Microsoft.AspNetCore.Mvc.ModelBinding;
-using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
-using Microsoft.OpenApi;
-using SupportTicketTracker.Api.ErrorHandling;
-using SupportTicketTracker.Api.ModelBinding;
-using SupportTicketTracker.Api.Serialization;
+using SupportTicketTracker.Api;
 using SupportTicketTracker.Application.Tickets;
-using SupportTicketTracker.Domain.Tickets;
-using SupportTicketTracker.Infrastructure;
+using SupportTicketTracker.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services
-    .AddControllers(options =>
-    {
-        options.ModelBinderProviders.Insert(0, new SnakeCaseEnumModelBinderProvider());
-
-        options.ModelMetadataDetailsProviders.Add(
-            new SystemTextJsonValidationMetadataProvider(JsonNamingPolicy.SnakeCaseLower));
-    })
-    .AddJsonOptions(options =>
-    {
-        options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower;
-        options.JsonSerializerOptions.Converters.Add(new SnakeCaseEnumJsonConverter<TicketStatus>());
-        options.JsonSerializerOptions.Converters.Add(new SnakeCaseEnumJsonConverter<TicketPriority>());
-    })
-    .ConfigureApiBehaviorOptions(options =>
-    {
-        // For an unreadable body MVC also reports the action parameter as missing. Keep only the
-        // real error, which has an empty key or a JSON path such as "$.status".
-        var createValidationProblem = options.InvalidModelStateResponseFactory;
-        options.InvalidModelStateResponseFactory = context =>
-        {
-            var bodyWasNotRead = context.ModelState.Keys.Any(key => key.Length == 0 || key.StartsWith('$'));
-            if (bodyWasNotRead)
-            {
-                var bodyParameters = context.ActionDescriptor.Parameters
-                    .Where(parameter => parameter.BindingInfo?.BindingSource == BindingSource.Body);
-
-                foreach (var bodyParameter in bodyParameters)
-                {
-                    context.ModelState.Remove(bodyParameter.Name);
-                }
-            }
-
-            return createValidationProblem(context);
-        };
-    });
-
-builder.Services.AddProblemDetails();
-builder.Services.AddExceptionHandler<DatabaseUnavailableHandler>();
-
-builder.Services.AddSwaggerGen(options =>
-{
-    options.SwaggerDoc("v1", new OpenApiInfo { Title = "Support Ticket Tracker API", Version = "v1" });
-    options.SupportNonNullableReferenceTypes();
-
-    var xmlDocumentationFile = $"{typeof(Program).Assembly.GetName().Name}.xml";
-    options.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, xmlDocumentationFile));
-});
+builder.Services.AddSnakeCaseControllers();
+builder.Services.AddProblemDetailsErrorHandling();
+builder.Services.AddSwaggerDocumentation();
 
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddScoped<TicketService>();
-builder.Services.AddInfrastructure();
+builder.Services.AddScoped<TicketManagementService>();
+builder.Services.AddPersistence();
 
 var app = builder.Build();
 
@@ -76,7 +24,7 @@ if (app.Environment.IsDevelopment())
 
     try
     {
-        await app.Services.MigrateDatabaseAsync();
+        await app.Services.ApplyDatabaseMigrationsAsync();
     }
     catch (Exception exception) when (exception.IsDatabaseUnavailable())
     {

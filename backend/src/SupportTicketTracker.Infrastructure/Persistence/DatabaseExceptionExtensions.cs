@@ -1,8 +1,8 @@
 using Microsoft.Data.SqlClient;
 
-namespace SupportTicketTracker.Infrastructure;
+namespace SupportTicketTracker.Infrastructure.Persistence;
 
-public static class DatabaseErrors
+public static class DatabaseExceptionExtensions
 {
     // SQL Server errors of this severity and above mean that the connection itself failed.
     private const byte ConnectionFailureSeverity = 20;

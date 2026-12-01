@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 
 namespace SupportTicketTracker.Tests.Api;
 
-public sealed class UpdateTicketTests(SupportTicketTrackerApiFactory factory) : ApiTestBase(factory)
+public sealed class UpdateTicketTests(SupportTicketTrackerApiFactory factory) : TicketApiTestBase(factory)
 {
     [Fact]
     public async Task Update_AnExistingTicket_ReplacesItsFieldsAndAdvancesUpdatedAt()

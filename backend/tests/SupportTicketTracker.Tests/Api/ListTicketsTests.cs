@@ -2,7 +2,7 @@ using System.Net;
 
 namespace SupportTicketTracker.Tests.Api;
 
-public sealed class ListTicketsTests(SupportTicketTrackerApiFactory factory) : ApiTestBase(factory)
+public sealed class ListTicketsTests(SupportTicketTrackerApiFactory factory) : TicketApiTestBase(factory)
 {
     [Fact]
     public async Task List_WithoutFilters_ReturnsAllTicketsNewestFirst()
@@ -125,10 +125,10 @@ public sealed class ListTicketsTests(SupportTicketTrackerApiFactory factory) : A
         Assert.Equal(["search"], await ReadInvalidFieldsAsync(response));
     }
 
-    private async Task<PagedDto<TicketDto>> ListAsync(string url)
+    private async Task<TicketListDto> ListAsync(string url)
     {
         var response = await Client.GetAsync(url);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return await ReadAsync<PagedDto<TicketDto>>(response);
+        return await ReadAsync<TicketListDto>(response);
     }
 }

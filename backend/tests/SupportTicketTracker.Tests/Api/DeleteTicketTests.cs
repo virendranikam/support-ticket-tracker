@@ -2,7 +2,7 @@ using System.Net;
 
 namespace SupportTicketTracker.Tests.Api;
 
-public sealed class DeleteTicketTests(SupportTicketTrackerApiFactory factory) : ApiTestBase(factory)
+public sealed class DeleteTicketTests(SupportTicketTrackerApiFactory factory) : TicketApiTestBase(factory)
 {
     [Fact]
     public async Task Delete_AnExistingTicket_Returns204AndRemovesIt()

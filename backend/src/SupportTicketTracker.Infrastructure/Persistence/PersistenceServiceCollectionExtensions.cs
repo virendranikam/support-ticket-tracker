@@ -2,19 +2,18 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SupportTicketTracker.Application.Tickets;
-using SupportTicketTracker.Infrastructure.Persistence;
 
-namespace SupportTicketTracker.Infrastructure;
+namespace SupportTicketTracker.Infrastructure.Persistence;
 
-public static class InfrastructureServiceCollectionExtensions
+public static class PersistenceServiceCollectionExtensions
 {
     public const string ConnectionStringName = "SupportTicketTracker";
 
-    private const int MaxRetries = 3;
+    private const int MaxRetryCount = 3;
 
     private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(2);
 
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services)
+    public static IServiceCollection AddPersistence(this IServiceCollection services)
     {
         services.AddDbContext<SupportTicketTrackerDbContext>((serviceProvider, options) =>
         {
@@ -26,7 +25,7 @@ public static class InfrastructureServiceCollectionExtensions
 
             options.UseSqlServer(
                 connectionString,
-                sqlServer => sqlServer.EnableRetryOnFailure(MaxRetries, MaxRetryDelay, errorNumbersToAdd: null));
+                sqlServer => sqlServer.EnableRetryOnFailure(MaxRetryCount, MaxRetryDelay, errorNumbersToAdd: null));
         });
 
         services.AddScoped<ITicketRepository, TicketRepository>();

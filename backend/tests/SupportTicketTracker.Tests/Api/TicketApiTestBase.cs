@@ -4,8 +4,8 @@ using System.Text.Json;
 
 namespace SupportTicketTracker.Tests.Api;
 
-[Collection(ApiTestCollection.Name)]
-public abstract class ApiTestBase(SupportTicketTrackerApiFactory factory) : IAsyncLifetime
+[Collection(TicketApiTestCollection.Name)]
+public abstract class TicketApiTestBase(SupportTicketTrackerApiFactory factory) : IAsyncLifetime
 {
     private static readonly JsonSerializerOptions SnakeCaseJson = new()
     {

@@ -12,37 +12,47 @@ internal sealed class TicketRepository(SupportTicketTrackerDbContext dbContext) 
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public Task<Ticket?> FindByIdAsync(int id, CancellationToken cancellationToken) =>
-        dbContext.Tickets.FirstOrDefaultAsync(ticket => ticket.Id == id, cancellationToken);
+    public Task<Ticket?> FindByIdAsync(int ticketId, CancellationToken cancellationToken) =>
+        dbContext.Tickets.FirstOrDefaultAsync(ticket => ticket.Id == ticketId, cancellationToken);
 
-    public async Task<TicketPage> GetPageAsync(TicketListQuery query, CancellationToken cancellationToken)
+    public async Task<TicketListResult> ListAsync(TicketListCriteria criteria, CancellationToken cancellationToken)
     {
         var matchingTickets = dbContext.Tickets.AsNoTracking();
 
-        if (query.Status is { } status)
+        if (criteria.Status is { } status)
         {
             matchingTickets = matchingTickets.Where(ticket => ticket.Status == status);
         }
 
-        if (query.Search is { } search)
+        if (criteria.TitleSearchText is { } titleSearchText)
         {
             // Contains escapes LIKE wildcards, so "%" and "_" match literally.
-            matchingTickets = matchingTickets.Where(ticket => ticket.Title.Contains(search));
+            matchingTickets = matchingTickets.Where(ticket => ticket.Title.Contains(titleSearchText));
         }
 
         var totalCount = await matchingTickets.CountAsync(cancellationToken);
 
-        var items = await matchingTickets
+        var tickets = await matchingTickets
             .OrderByDescending(ticket => ticket.CreatedAt)
             .ThenByDescending(ticket => ticket.Id)
-            .Skip(query.Skip)
-            .Take(query.PageSize)
+            .Skip(criteria.RowsToSkip)
+            .Take(criteria.PageSize)
             .ToListAsync(cancellationToken);
 
-        return new TicketPage(items, totalCount);
+        return new TicketListResult(tickets, totalCount);
     }
 
-    public async Task<bool> SaveChangesAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TicketStatusPriorityCount>> CountByStatusAndPriorityAsync(
+        CancellationToken cancellationToken) =>
+        await dbContext.Tickets
+            .GroupBy(ticket => new { ticket.Status, ticket.Priority })
+            .Select(ticketGroup => new TicketStatusPriorityCount(
+                ticketGroup.Key.Status,
+                ticketGroup.Key.Priority,
+                ticketGroup.Count()))
+            .ToListAsync(cancellationToken);
+
+    public async Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken)
     {
         try
         {
@@ -56,18 +66,12 @@ internal sealed class TicketRepository(SupportTicketTrackerDbContext dbContext) 
         }
     }
 
-    public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken)
+    public async Task<bool> TryDeleteAsync(int ticketId, CancellationToken cancellationToken)
     {
-        var deletedRows = await dbContext.Tickets
-            .Where(ticket => ticket.Id == id)
+        var deletedRowCount = await dbContext.Tickets
+            .Where(ticket => ticket.Id == ticketId)
             .ExecuteDeleteAsync(cancellationToken);
 
-        return deletedRows > 0;
+        return deletedRowCount > 0;
     }
-
-    public async Task<IReadOnlyList<TicketGroupCount>> CountByStatusAndPriorityAsync(CancellationToken cancellationToken) =>
-        await dbContext.Tickets
-            .GroupBy(ticket => new { ticket.Status, ticket.Priority })
-            .Select(group => new TicketGroupCount(group.Key.Status, group.Key.Priority, group.Count()))
-            .ToListAsync(cancellationToken);
 }

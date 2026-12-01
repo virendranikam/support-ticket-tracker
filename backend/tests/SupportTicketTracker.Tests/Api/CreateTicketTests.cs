@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace SupportTicketTracker.Tests.Api;
 
-public sealed class CreateTicketTests(SupportTicketTrackerApiFactory factory) : ApiTestBase(factory)
+public sealed class CreateTicketTests(SupportTicketTrackerApiFactory factory) : TicketApiTestBase(factory)
 {
     [Fact]
     public async Task Create_WithOnlyATitle_Returns201WithDefaultsAndALocation()
@@ -64,6 +64,35 @@ public sealed class CreateTicketTests(SupportTicketTrackerApiFactory factory) : 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Create_MeasuresTheTitleWithoutSurroundingSpaces()
+    {
+        var title = new string('a', 120);
+
+        var response = await Client.PostAsJsonAsync("/api/tickets", new { title = $"   {title}   " });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(title, (await ReadAsync<TicketDto>(response)).Title);
+    }
+
+    [Fact]
+    public async Task Create_WithADescriptionOver4000Characters_Returns400NamingTheDescription()
+    {
+        var response = await Client.PostAsJsonAsync(
+            "/api/tickets",
+            new { title = "Long description", description = new string('a', 4001) });
+
+        Assert.Equal(["description"], await ReadInvalidFieldsAsync(response));
+    }
+
+    [Fact]
+    public async Task Create_WithABlankDescription_StoresNoDescription()
+    {
+        var ticket = await CreateTicketAsync("Blank description", description: "   ");
+
+        Assert.Null(ticket.Description);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -81,7 +110,7 @@ public sealed class CreateTicketTests(SupportTicketTrackerApiFactory factory) : 
         var response = await Client.PostAsJsonAsync("/api/tickets", new { title = new string('a', 121) });
 
         Assert.Equal(["title"], await ReadInvalidFieldsAsync(response));
-        var tickets = await ReadAsync<PagedDto<TicketDto>>(await Client.GetAsync("/api/tickets"));
+        var tickets = await ReadAsync<TicketListDto>(await Client.GetAsync("/api/tickets"));
         Assert.Equal(0, tickets.TotalCount);
     }
 

@@ -2,7 +2,7 @@ using System.Net;
 
 namespace SupportTicketTracker.Tests.Api;
 
-public sealed class GetTicketTests(SupportTicketTrackerApiFactory factory) : ApiTestBase(factory)
+public sealed class GetTicketTests(SupportTicketTrackerApiFactory factory) : TicketApiTestBase(factory)
 {
     [Fact]
     public async Task Get_AnExistingTicket_ReturnsIt()

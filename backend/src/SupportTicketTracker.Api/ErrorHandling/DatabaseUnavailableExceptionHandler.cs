@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Diagnostics;
-using SupportTicketTracker.Infrastructure;
+using SupportTicketTracker.Infrastructure.Persistence;
 
 namespace SupportTicketTracker.Api.ErrorHandling;
 
-public sealed class DatabaseUnavailableHandler(
+public sealed class DatabaseUnavailableExceptionHandler(
     IProblemDetailsService problemDetailsService,
-    ILogger<DatabaseUnavailableHandler> logger) : IExceptionHandler
+    ILogger<DatabaseUnavailableExceptionHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,

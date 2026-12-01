@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 
 namespace SupportTicketTracker.Tests.Api;
 
-public sealed class ChangeTicketStatusTests(SupportTicketTrackerApiFactory factory) : ApiTestBase(factory)
+public sealed class ChangeTicketStatusTests(SupportTicketTrackerApiFactory factory) : TicketApiTestBase(factory)
 {
     [Fact]
     public async Task ChangeStatus_ChangesOnlyTheStatusAndAdvancesUpdatedAt()

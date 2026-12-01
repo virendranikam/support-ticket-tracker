@@ -11,7 +11,7 @@ public sealed record TicketResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt)
 {
-    public static TicketResponse From(Ticket ticket) => new(
+    public static TicketResponse FromTicket(Ticket ticket) => new(
         ticket.Id,
         ticket.Title,
         ticket.Description,

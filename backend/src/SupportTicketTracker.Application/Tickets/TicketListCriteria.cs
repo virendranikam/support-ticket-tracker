@@ -2,15 +2,15 @@ using SupportTicketTracker.Domain.Tickets;
 
 namespace SupportTicketTracker.Application.Tickets;
 
-public sealed class TicketListQuery
+public sealed class TicketListCriteria
 {
     public const int DefaultPageSize = 20;
     public const int MaxPageSize = 100;
 
-    // Keeps Skip within the range of an int.
+    // Keeps RowsToSkip within the range of an int.
     public const int MaxPage = int.MaxValue / MaxPageSize;
 
-    public TicketListQuery(TicketStatus? status, string? search, int page, int pageSize)
+    public TicketListCriteria(TicketStatus? status, string? titleSearchText, int page, int pageSize)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(page, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(page, MaxPage);
@@ -18,18 +18,18 @@ public sealed class TicketListQuery
         ArgumentOutOfRangeException.ThrowIfGreaterThan(pageSize, MaxPageSize);
 
         Status = status;
-        Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        TitleSearchText = string.IsNullOrWhiteSpace(titleSearchText) ? null : titleSearchText.Trim();
         Page = page;
         PageSize = pageSize;
     }
 
     public TicketStatus? Status { get; }
 
-    public string? Search { get; }
+    public string? TitleSearchText { get; }
 
     public int Page { get; }
 
     public int PageSize { get; }
 
-    public int Skip => (Page - 1) * PageSize;
+    public int RowsToSkip => (Page - 1) * PageSize;
 }

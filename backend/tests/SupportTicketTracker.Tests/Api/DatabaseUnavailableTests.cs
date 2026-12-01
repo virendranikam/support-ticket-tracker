@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using SupportTicketTracker.Infrastructure;
+using SupportTicketTracker.Infrastructure.Persistence;
 
 namespace SupportTicketTracker.Tests.Api;
 
@@ -21,7 +21,7 @@ public sealed class DatabaseUnavailableTests
         {
             builder.UseEnvironment("Testing");
             builder.UseSetting(
-                $"ConnectionStrings:{InfrastructureServiceCollectionExtensions.ConnectionStringName}",
+                $"ConnectionStrings:{PersistenceServiceCollectionExtensions.ConnectionStringName}",
                 UnreachableServer);
         });
 

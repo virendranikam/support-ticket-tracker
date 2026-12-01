@@ -6,7 +6,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
-using SupportTicketTracker.Infrastructure;
 using SupportTicketTracker.Infrastructure.Persistence;
 
 namespace SupportTicketTracker.Tests.Api;
@@ -25,7 +24,7 @@ public sealed class SupportTicketTrackerApiFactory : WebApplicationFactory<Progr
 
     public async Task InitializeAsync()
     {
-        await Services.MigrateDatabaseAsync();
+        await Services.ApplyDatabaseMigrationsAsync();
     }
 
     async Task IAsyncLifetime.DisposeAsync()
@@ -51,7 +50,7 @@ public sealed class SupportTicketTrackerApiFactory : WebApplicationFactory<Progr
         // Development would apply migrations at startup. InitializeAsync does that here.
         builder.UseEnvironment("Testing");
         builder.UseSetting(
-            $"ConnectionStrings:{InfrastructureServiceCollectionExtensions.ConnectionStringName}",
+            $"ConnectionStrings:{PersistenceServiceCollectionExtensions.ConnectionStringName}",
             _connectionString);
 
         builder.ConfigureTestServices(services =>

@@ -49,7 +49,7 @@ public sealed class Ticket
 
     public void ChangeStatus(TicketStatus status, DateTimeOffset updatedAt)
     {
-        EnsureDefined(status);
+        EnsureStatusIsDefined(status);
 
         Status = status;
         UpdatedAt = updatedAt;
@@ -73,7 +73,7 @@ public sealed class Ticket
                 nameof(description));
         }
 
-        EnsureDefined(status);
+        EnsureStatusIsDefined(status);
 
         if (!Enum.IsDefined(priority))
         {
@@ -86,7 +86,7 @@ public sealed class Ticket
         Priority = priority;
     }
 
-    private static void EnsureDefined(TicketStatus status)
+    private static void EnsureStatusIsDefined(TicketStatus status)
     {
         if (!Enum.IsDefined(status))
         {

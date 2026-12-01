@@ -4,9 +4,9 @@ namespace SupportTicketTracker.Application.Tickets;
 
 public sealed record TicketSummaryResponse(
     int Total,
-    IReadOnlyList<StatusCount> ByStatus,
-    IReadOnlyList<PriorityCount> ByPriority);
+    IReadOnlyList<TicketStatusCount> ByStatus,
+    IReadOnlyList<TicketPriorityCount> ByPriority);
 
-public sealed record StatusCount(TicketStatus Status, int Count);
+public sealed record TicketStatusCount(TicketStatus Status, int Count);
 
-public sealed record PriorityCount(TicketPriority Priority, int Count);
+public sealed record TicketPriorityCount(TicketPriority Priority, int Count);

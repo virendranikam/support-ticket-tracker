@@ -12,8 +12,8 @@ using SupportTicketTracker.Infrastructure.Persistence;
 namespace SupportTicketTracker.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(SupportTicketTrackerDbContext))]
-    [Migration("20261130162533_InitialCreate")]
-    partial class InitialCreate
+    [Migration("20261201041558_CreateTicketsTable")]
+    partial class CreateTicketsTable
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
