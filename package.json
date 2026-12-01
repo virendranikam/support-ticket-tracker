@@ -1,0 +1,13 @@
+{
+  "name": "support-ticket-tracker",
+  "private": true,
+  "scripts": {
+    "postinstall": "npm install --prefix frontend",
+    "start": "concurrently --names api,web --prefix-colors cyan,green \"npm:start:api\" \"npm:start:web\"",
+    "start:api": "cd backend && dotnet run --project src/TicketTracker.Api",
+    "start:web": "npm run dev --prefix frontend"
+  },
+  "devDependencies": {
+    "concurrently": "10.0.7"
+  }
+}
