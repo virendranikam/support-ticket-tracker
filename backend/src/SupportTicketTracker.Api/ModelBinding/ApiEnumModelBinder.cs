@@ -3,7 +3,7 @@ using SupportTicketTracker.Api.Serialization;
 
 namespace SupportTicketTracker.Api.ModelBinding;
 
-public sealed class SnakeCaseEnumModelBinder : IModelBinder
+public sealed class ApiEnumModelBinder : IModelBinder
 {
     public Task BindModelAsync(ModelBindingContext bindingContext)
     {
@@ -24,7 +24,7 @@ public sealed class SnakeCaseEnumModelBinder : IModelBinder
         }
 
         var enumType = bindingContext.ModelMetadata.UnderlyingOrModelType;
-        if (SnakeCaseEnumNames.TryParse(enumType, text, out var value))
+        if (ApiEnumNames.TryParse(enumType, text, out var value))
         {
             bindingContext.Result = ModelBindingResult.Success(value);
         }
@@ -32,7 +32,7 @@ public sealed class SnakeCaseEnumModelBinder : IModelBinder
         {
             bindingContext.ModelState.TryAddModelError(
                 bindingContext.ModelName,
-                $"Value must be one of: {SnakeCaseEnumNames.DescribeAllowedValues(enumType)}.");
+                $"Value must be one of: {ApiEnumNames.DescribeAllowedValues(enumType)}.");
         }
 
         return Task.CompletedTask;

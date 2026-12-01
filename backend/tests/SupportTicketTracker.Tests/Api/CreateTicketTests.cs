@@ -45,7 +45,7 @@ public sealed class CreateTicketTests(SupportTicketTrackerApiFactory factory) : 
     }
 
     [Fact]
-    public async Task Create_ReturnsExactlyTheFieldsOfTheDataModelInSnakeCase()
+    public async Task Create_ReturnsExactlyTheFieldNamesOfTheDataModel()
     {
         var response = await Client.PostAsJsonAsync("/api/tickets", new { title = "Contract check" });
 

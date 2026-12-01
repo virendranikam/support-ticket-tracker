@@ -132,7 +132,8 @@ stack and creates a ticket through it on every push to `main` and on every pull 
 
 ## The API
 
-All paths start with `/api/tickets`. Requests and responses are JSON with `snake_case` names.
+All paths start with `/api/tickets`. Requests and responses are JSON with the names from the brief's
+data model, such as `created_at` and `in_progress`.
 
 | Method | Path | What it does | Success | Errors |
 | --- | --- | --- | --- | --- |
@@ -247,12 +248,12 @@ allowed to depend on the application layer directly, so an interface would add a
 point the other way, so that the use cases do not reference EF Core. And there is no mapping
 library, because one `TicketResponse.FromTicket(ticket)` method does the job.
 
-**The JSON contract is `snake_case`.** The brief names the fields `created_at`, `updated_at` and
-`in_progress`, so the API uses those names exactly, in the body and in the query string. This takes
-a naming policy, a small enum converter for the JSON body and a matching model binder for the query
-string, which share one helper so that a value is spelled the same way everywhere. The converter
-also rejects numbers such as `"status": 1` and answers an unknown value with "Value must be one of:
-open, in_progress, closed."
+**The JSON contract uses the brief's names.** The brief names the fields `created_at`, `updated_at`
+and `in_progress`, so the API uses those names exactly, in the body and in the query string. This
+takes a naming policy that is built into .NET (`JsonNamingPolicy.SnakeCaseLower`), a small enum
+converter for the JSON body and a matching model binder for the query string, which share one helper
+so that a value is spelled the same way everywhere. The converter also rejects numbers such as
+`"status": 1` and answers an unknown value with "Value must be one of: open, in_progress, closed."
 
 **Data annotations for validation.** They are built in and need no extra package. The `Ticket`
 entity checks the same rules again, so they hold even if a future caller skips request validation.

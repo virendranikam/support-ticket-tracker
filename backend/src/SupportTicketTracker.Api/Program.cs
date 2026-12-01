@@ -4,7 +4,7 @@ using SupportTicketTracker.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSnakeCaseControllers();
+builder.Services.AddTicketControllers();
 builder.Services.AddProblemDetailsErrorHandling();
 builder.Services.AddSwaggerDocumentation();
 

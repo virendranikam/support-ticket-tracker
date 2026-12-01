@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace SupportTicketTracker.Api.ModelBinding;
 
-public sealed class SnakeCaseEnumModelBinderProvider : IModelBinderProvider
+public sealed class ApiEnumModelBinderProvider : IModelBinderProvider
 {
     public IModelBinder? GetBinder(ModelBinderProviderContext context) =>
-        context.Metadata.UnderlyingOrModelType.IsEnum ? new SnakeCaseEnumModelBinder() : null;
+        context.Metadata.UnderlyingOrModelType.IsEnum ? new ApiEnumModelBinder() : null;
 }

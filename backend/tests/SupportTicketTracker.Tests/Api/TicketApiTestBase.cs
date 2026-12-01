@@ -7,7 +7,7 @@ namespace SupportTicketTracker.Tests.Api;
 [Collection(TicketApiTestCollection.Name)]
 public abstract class TicketApiTestBase(SupportTicketTrackerApiFactory factory) : IAsyncLifetime
 {
-    private static readonly JsonSerializerOptions SnakeCaseJson = new()
+    private static readonly JsonSerializerOptions TicketApiJson = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
     };
@@ -33,7 +33,7 @@ public abstract class TicketApiTestBase(SupportTicketTrackerApiFactory factory) 
 
     protected static async Task<T> ReadBodyAsync<T>(HttpResponseMessage response)
     {
-        var body = await response.Content.ReadFromJsonAsync<T>(SnakeCaseJson);
+        var body = await response.Content.ReadFromJsonAsync<T>(TicketApiJson);
         return body ?? throw new InvalidOperationException("The response body was empty.");
     }
 

@@ -11,20 +11,21 @@ namespace SupportTicketTracker.Api;
 
 public static class ApiServiceCollectionExtensions
 {
-    public static IServiceCollection AddSnakeCaseControllers(this IServiceCollection services)
+    public static IServiceCollection AddTicketControllers(this IServiceCollection services)
     {
         services
             .AddControllers(options =>
             {
-                options.ModelBinderProviders.Insert(0, new SnakeCaseEnumModelBinderProvider());
+                options.ModelBinderProviders.Insert(0, new ApiEnumModelBinderProvider());
                 options.ModelMetadataDetailsProviders.Add(
                     new SystemTextJsonValidationMetadataProvider(JsonNamingPolicy.SnakeCaseLower));
             })
             .AddJsonOptions(options =>
             {
+                // The data model spells its fields created_at and updated_at.
                 options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower;
-                options.JsonSerializerOptions.Converters.Add(new SnakeCaseEnumJsonConverter<TicketStatus>());
-                options.JsonSerializerOptions.Converters.Add(new SnakeCaseEnumJsonConverter<TicketPriority>());
+                options.JsonSerializerOptions.Converters.Add(new ApiEnumJsonConverter<TicketStatus>());
+                options.JsonSerializerOptions.Converters.Add(new ApiEnumJsonConverter<TicketPriority>());
             })
             .ConfigureApiBehaviorOptions(options =>
             {

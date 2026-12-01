@@ -3,9 +3,10 @@ using System.Text.Json;
 
 namespace SupportTicketTracker.Api.Serialization;
 
-public static class SnakeCaseEnumNames
+/// <summary>Enum values as the API spells them, for example "in_progress".</summary>
+public static class ApiEnumNames
 {
-    public static string ToName(Enum value) => ToSnakeCase(value.ToString());
+    public static string ToName(Enum value) => ToApiName(value.ToString());
 
     public static bool TryParse(Type enumType, string? name, [NotNullWhen(true)] out object? value)
     {
@@ -23,7 +24,7 @@ public static class SnakeCaseEnumNames
     }
 
     public static string DescribeAllowedValues(Type enumType) =>
-        string.Join(", ", Enum.GetNames(enumType).Select(ToSnakeCase));
+        string.Join(", ", Enum.GetNames(enumType).Select(ToApiName));
 
-    private static string ToSnakeCase(string memberName) => JsonNamingPolicy.SnakeCaseLower.ConvertName(memberName);
+    private static string ToApiName(string memberName) => JsonNamingPolicy.SnakeCaseLower.ConvertName(memberName);
 }
