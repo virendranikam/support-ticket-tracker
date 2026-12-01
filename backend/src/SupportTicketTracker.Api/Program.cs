@@ -28,7 +28,7 @@ if (app.Environment.IsDevelopment())
     }
     catch (Exception exception) when (exception.IsDatabaseUnavailable())
     {
-        app.Logger.LogCritical("The API cannot start because SQL Server is not reachable. {Reason}", exception.Message);
+        app.Logger.LogCritical("The API cannot start because the database is not available. {Reason}", exception.Message);
         await app.DisposeAsync();
         Environment.ExitCode = 1;
         return;
