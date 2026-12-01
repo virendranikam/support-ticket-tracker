@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace TicketTracker.Tests.Api;
 
-/// <summary>Records the SQL that EF Core sends, so a test can assert where a computation runs.</summary>
 public sealed class ExecutedSqlRecorder : DbCommandInterceptor
 {
     private readonly ConcurrentQueue<string> _commands = new();

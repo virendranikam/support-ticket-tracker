@@ -1,7 +1,6 @@
 namespace TicketTracker.Tests.Api;
 
-// The JSON contract as a client sees it. Status and priority are plain strings on purpose, so the
-// tests assert the exact values on the wire rather than the API's own enum types.
+// Status and priority are strings so that the tests assert the values on the wire.
 
 public sealed record TicketDto(
     int Id,

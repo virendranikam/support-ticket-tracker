@@ -26,7 +26,7 @@ internal sealed class TicketRepository(TicketTrackerDbContext dbContext) : ITick
 
         if (query.Search is { } search)
         {
-            // EF Core sends the term as a parameter and escapes LIKE wildcards, so "%" and "_" match literally.
+            // Contains escapes LIKE wildcards, so "%" and "_" match literally.
             matchingTickets = matchingTickets.Where(ticket => ticket.Title.Contains(search));
         }
 
@@ -42,17 +42,16 @@ internal sealed class TicketRepository(TicketTrackerDbContext dbContext) : ITick
         return new TicketPage(items, totalCount);
     }
 
-    public async Task<bool> UpdateAsync(Ticket ticket, CancellationToken cancellationToken)
+    public async Task<bool> SaveChangesAsync(CancellationToken cancellationToken)
     {
         try
         {
-            // The ticket was loaded through this context, so change tracking already holds the edits.
             await dbContext.SaveChangesAsync(cancellationToken);
             return true;
         }
         catch (DbUpdateConcurrencyException)
         {
-            // The UPDATE matched no row: another request deleted the ticket after it was loaded.
+            // Another request deleted the ticket after it was loaded.
             return false;
         }
     }

@@ -3,10 +3,6 @@ using TicketTracker.Api.Serialization;
 
 namespace TicketTracker.Api.ModelBinding;
 
-/// <summary>
-/// Binds enum values from the route or query string using the same snake_case names as the JSON
-/// body, for example <c>?status=in_progress</c>.
-/// </summary>
 public sealed class SnakeCaseEnumModelBinder : IModelBinder
 {
     public Task BindModelAsync(ModelBindingContext bindingContext)
@@ -22,7 +18,7 @@ public sealed class SnakeCaseEnumModelBinder : IModelBinder
         var text = valueResult.FirstValue;
         if (string.IsNullOrEmpty(text))
         {
-            // "?status=" means "no value", the same as leaving the parameter out.
+            // Treat "?status=" like a missing parameter.
             return Task.CompletedTask;
         }
 

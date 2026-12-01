@@ -44,7 +44,6 @@ public sealed class TicketSummaryTests(TicketTrackerApiFactory factory) : ApiTes
 
         await GetSummaryAsync();
 
-        // One GROUP BY query, so the counting happens in SQL Server and no ticket rows are loaded.
         var sql = Assert.Single(Factory.ExecutedSql.Commands);
         Assert.Contains("COUNT(*)", sql);
         Assert.Contains("GROUP BY", sql);

@@ -1,10 +1,5 @@
 namespace TicketTracker.Domain.Tickets;
 
-/// <summary>
-/// A support ticket. Its state can only change through the constructor, <see cref="Update"/> and
-/// <see cref="ChangeStatus"/>, so a ticket can never hold a blank title, an over-long title or an
-/// undefined status.
-/// </summary>
 public sealed class Ticket
 {
     public const int TitleMaxLength = 120;
@@ -22,7 +17,7 @@ public sealed class Ticket
         UpdatedAt = createdAt;
     }
 
-    // Entity Framework Core uses this constructor when it loads a ticket from the database.
+    // Used by EF Core.
     private Ticket()
     {
     }

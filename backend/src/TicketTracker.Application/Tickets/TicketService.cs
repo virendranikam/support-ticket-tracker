@@ -4,11 +4,6 @@ using TicketTracker.Domain.Tickets;
 
 namespace TicketTracker.Application.Tickets;
 
-/// <summary>
-/// The ticket use cases. Methods that target a single ticket return <c>null</c> or <c>false</c>
-/// when it does not exist (or was deleted while the request ran), and the caller decides how to
-/// report that.
-/// </summary>
 public sealed class TicketService(
     ITicketRepository ticketRepository,
     TimeProvider timeProvider,
@@ -25,7 +20,7 @@ public sealed class TicketService(
 
         await ticketRepository.AddAsync(ticket, cancellationToken);
 
-        // Only the id is logged: titles and descriptions can contain customer data.
+        // Titles and descriptions can contain customer data, so only the id is logged.
         logger.LogInformation("Ticket {TicketId} created", ticket.Id);
         return TicketResponse.From(ticket);
     }
@@ -44,9 +39,6 @@ public sealed class TicketService(
         return ticket is null ? null : TicketResponse.From(ticket);
     }
 
-    // In the two methods below, request validation has already guaranteed that status and
-    // priority are present (see UpdateTicketRequest and ChangeTicketStatusRequest).
-
     public Task<TicketResponse?> UpdateAsync(int id, UpdateTicketRequest request, CancellationToken cancellationToken) =>
         ModifyAsync(
             id,
@@ -58,10 +50,6 @@ public sealed class TicketService(
                 timeProvider.GetUtcNow()),
             cancellationToken);
 
-    /// <summary>
-    /// Changes the status and nothing else, so it cannot overwrite a title, description or
-    /// priority that someone else edited in the meantime.
-    /// </summary>
     public Task<TicketResponse?> ChangeStatusAsync(int id, ChangeTicketStatusRequest request, CancellationToken cancellationToken) =>
         ModifyAsync(
             id,
@@ -81,8 +69,7 @@ public sealed class TicketService(
 
     public async Task<TicketSummaryResponse> GetSummaryAsync(CancellationToken cancellationToken)
     {
-        // The database returns at most one row per status and priority combination (nine rows),
-        // so folding them here is cheap and lists every status and priority, including empty ones.
+        // At most nine rows, one per status and priority combination.
         var groupCounts = await ticketRepository.CountByStatusAndPriorityAsync(cancellationToken);
 
         var byStatus = Enum.GetValues<TicketStatus>()
@@ -110,7 +97,7 @@ public sealed class TicketService(
 
         modify(ticket);
 
-        var saved = await ticketRepository.UpdateAsync(ticket, cancellationToken);
+        var saved = await ticketRepository.SaveChangesAsync(cancellationToken);
         if (!saved)
         {
             return null;

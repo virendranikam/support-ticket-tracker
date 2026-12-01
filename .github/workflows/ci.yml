@@ -26,8 +26,6 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      # The integration tests need a real SQL Server. The password is generated for this run
-      # only, so no credential is stored in the repository.
       - name: Start SQL Server
         run: |
           password="Ci-$(openssl rand -hex 16)"
@@ -103,8 +101,6 @@ jobs:
       - name: Build and start the stack
         run: docker compose up --build --detach --wait
 
-      # The request goes browser-style through nginx to the API and on to SQL Server,
-      # so a 201 followed by the ticket in the list proves the whole stack is wired up.
       - name: Create and list a ticket through the web container
         run: |
           curl --fail --silent --show-error \

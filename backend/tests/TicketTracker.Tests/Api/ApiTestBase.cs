@@ -37,7 +37,6 @@ public abstract class ApiTestBase(TicketTrackerApiFactory factory) : IAsyncLifet
         return body ?? throw new InvalidOperationException("The response body was empty.");
     }
 
-    /// <summary>Asserts the response is a ProblemDetails document with the expected status and returns it.</summary>
     protected static async Task<JsonElement> ReadProblemAsync(HttpResponseMessage response, HttpStatusCode expectedStatus)
     {
         Assert.Equal(expectedStatus, response.StatusCode);
@@ -48,7 +47,6 @@ public abstract class ApiTestBase(TicketTrackerApiFactory factory) : IAsyncLifet
         return problem;
     }
 
-    /// <summary>Asserts the response is a 400 validation problem and returns the fields it reports.</summary>
     protected static async Task<IReadOnlyList<string>> ReadInvalidFieldsAsync(HttpResponseMessage response)
     {
         var problem = await ReadProblemAsync(response, HttpStatusCode.BadRequest);

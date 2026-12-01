@@ -6,7 +6,6 @@ namespace TicketTracker.Infrastructure;
 
 public static class DatabaseMigrationExtensions
 {
-    /// <summary>Creates the database if needed and applies any pending EF Core migrations.</summary>
     public static async Task MigrateDatabaseAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
     {
         await using var scope = services.CreateAsyncScope();

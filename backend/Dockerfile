@@ -1,8 +1,6 @@
-# Build stage: the full SDK compiles and publishes the API.
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /source
 
-# Copy only the project files first, so the restore layer is reused until a dependency changes.
 COPY global.json Directory.Build.props ./
 COPY src/TicketTracker.Domain/TicketTracker.Domain.csproj src/TicketTracker.Domain/
 COPY src/TicketTracker.Application/TicketTracker.Application.csproj src/TicketTracker.Application/
@@ -16,7 +14,6 @@ RUN dotnet publish src/TicketTracker.Api/TicketTracker.Api.csproj \
     --no-restore \
     --output /app
 
-# Runtime stage: only the ASP.NET Core runtime and the published output, running as a non-root user.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app .

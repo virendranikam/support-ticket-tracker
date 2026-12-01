@@ -3,10 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace TicketTracker.Api.Serialization;
 
-/// <summary>
-/// Reads and writes an enum as its snake_case name. Unlike the built-in string enum converter it
-/// rejects numbers, and its error message lists the allowed values instead of a .NET type name.
-/// </summary>
+// JsonStringEnumConverter names the .NET type in its errors. This one lists the allowed values.
 public sealed class SnakeCaseEnumJsonConverter<TEnum> : JsonConverter<TEnum>
     where TEnum : struct, Enum
 {

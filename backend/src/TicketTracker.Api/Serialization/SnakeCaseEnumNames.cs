@@ -3,11 +3,6 @@ using System.Text.Json;
 
 namespace TicketTracker.Api.Serialization;
 
-/// <summary>
-/// Maps enum members to the snake_case names used on the wire (<c>InProgress</c> becomes
-/// <c>in_progress</c>). The JSON converter and the query-string binder share it, so a value is
-/// spelled the same way everywhere in the API.
-/// </summary>
 public static class SnakeCaseEnumNames
 {
     public static string ToName(Enum value) => ToSnakeCase(value.ToString());

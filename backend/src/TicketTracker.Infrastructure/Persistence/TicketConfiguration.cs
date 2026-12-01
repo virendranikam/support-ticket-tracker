@@ -12,7 +12,6 @@ internal sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
     {
         builder.ToTable("Tickets", table =>
         {
-            // The database rejects unknown values even if a row is written outside this application.
             table.HasCheckConstraint("CK_Tickets_Status", $"[Status] IN ({QuotedNames<TicketStatus>()})");
             table.HasCheckConstraint("CK_Tickets_Priority", $"[Priority] IN ({QuotedNames<TicketPriority>()})");
         });
@@ -22,7 +21,7 @@ internal sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
         builder.Property(ticket => ticket.Title).HasMaxLength(Ticket.TitleMaxLength);
         builder.Property(ticket => ticket.Description).HasMaxLength(Ticket.DescriptionMaxLength);
 
-        // Enums are stored by name: the data stays readable and reordering enum members cannot corrupt it.
+        // Stored by name so that reordering the enums cannot change existing rows.
         builder.Property(ticket => ticket.Status)
             .HasConversion<string>()
             .HasMaxLength(EnumNameMaxLength)
@@ -32,11 +31,7 @@ internal sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
             .HasMaxLength(EnumNameMaxLength)
             .IsUnicode(false);
 
-        // Lets the summary's GROUP BY read this narrow index instead of the whole table,
-        // and supports the list's status filter.
         builder.HasIndex(ticket => new { ticket.Status, ticket.Priority });
-
-        // Supports the list's newest-first ordering.
         builder.HasIndex(ticket => ticket.CreatedAt);
     }
 

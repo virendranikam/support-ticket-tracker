@@ -31,8 +31,6 @@ public sealed class ChangeTicketStatusTests(TicketTrackerApiFactory factory) : A
 
         await PatchStatusAsync(created.Id, new { status = "closed" });
 
-        // The UPDATE must not write the title, description or priority, so a status change can
-        // never overwrite an edit someone else made to those fields in the meantime.
         var update = Assert.Single(Factory.ExecutedSql.Commands, sql => sql.Contains("UPDATE"));
         Assert.Contains("[Status]", update);
         Assert.DoesNotContain("[Title]", update);
