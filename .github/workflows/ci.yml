@@ -112,6 +112,14 @@ jobs:
           curl --fail --silent --show-error http://localhost:3000/api/tickets | grep "Smoke test ticket"
           curl --fail --silent --show-error --output /dev/null http://localhost:3000/
 
+      - name: Check the security headers of the web container
+        run: |
+          headers=$(curl --fail --silent --show-error --head http://localhost:3000/)
+          echo "$headers"
+          grep --ignore-case "x-content-type-options: nosniff" <<< "$headers"
+          grep --ignore-case "x-frame-options: deny" <<< "$headers"
+          grep --ignore-case "referrer-policy: no-referrer" <<< "$headers"
+
       - name: Check that Swagger is served by the API container
         run: curl --fail --silent --show-error --output /dev/null http://localhost:5080/swagger/v1/swagger.json
 
