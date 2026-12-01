@@ -14,7 +14,7 @@ export function DeleteTicketDialog({ ticket, onClose, onDeleted }: DeleteTicketD
   const deleteTicket = useDeleteTicket()
 
   return (
-    <Dialog title="Delete this ticket?" variant="modal" closeOnBackdropClick onClose={onClose}>
+    <Dialog title="Delete this ticket?" variant="centered" closeOnBackdropClick onClose={onClose}>
       <div className="dialog__body">
         <p className="ticket-to-delete">
           <strong>{ticket.title}</strong>

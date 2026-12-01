@@ -1,51 +1,57 @@
 import { Inbox, SearchX } from 'lucide-react'
-import { isServiceUnreachable } from '../../api/queryClient.ts'
+import { isServiceUnavailable } from '../../api/httpClient.ts'
 import type { Ticket } from '../../api/ticketContracts.ts'
 import { ErrorBanner } from '../../components/ErrorBanner.tsx'
 import { MessagePanel } from '../../components/MessagePanel.tsx'
 import { ServiceUnavailablePanel } from '../../components/ServiceUnavailablePanel.tsx'
+import { useUnresolvedError } from '../../hooks/useUnresolvedError.ts'
 import { TicketListItem } from './TicketListItem.tsx'
 import type { useTicketList } from './ticketHooks.ts'
 
 interface TicketListProps {
-  ticketList: ReturnType<typeof useTicketList>
+  ticketListQuery: ReturnType<typeof useTicketList>
   hasFilters: boolean
-  onOpenTicket: (ticket: Ticket) => void
+  onViewTicket: (ticket: Ticket) => void
   onDeleteTicket: (ticket: Ticket) => void
-  onCreateTicket: () => void
+  onNewTicket: () => void
   onClearFilters: () => void
+  onFocusedTicketRemoved: () => void
 }
 
 const SKELETON_ROWS = ['first', 'second', 'third', 'fourth', 'fifth']
 
 export function TicketList({
-  ticketList,
+  ticketListQuery,
   hasFilters,
-  onOpenTicket,
+  onViewTicket,
   onDeleteTicket,
-  onCreateTicket,
+  onNewTicket,
   onClearFilters,
+  onFocusedTicketRemoved,
 }: TicketListProps) {
+  const { data: ticketList, isPlaceholderData, isFetching } = ticketListQuery
+  const unresolvedError = useUnresolvedError(ticketListQuery)
+
   function retry() {
-    void ticketList.refetch()
+    void ticketListQuery.refetch()
   }
 
-  if (ticketList.isError && !ticketList.data) {
-    return isServiceUnreachable(ticketList.error) ? (
-      <ServiceUnavailablePanel isRetrying={ticketList.isFetching} onRetry={retry} />
+  if (unresolvedError && (!ticketList || isPlaceholderData)) {
+    return isServiceUnavailable(unresolvedError) ? (
+      <ServiceUnavailablePanel reason={unresolvedError.message} isRetrying={isFetching} onRetry={retry} />
     ) : (
       <div className="ticket-list-panel__message">
-        <ErrorBanner message={`The tickets could not be loaded. ${ticketList.error.message}`} onRetry={retry} />
+        <ErrorBanner message={`The tickets could not be loaded. ${unresolvedError.message}`} onRetry={retry} />
       </div>
     )
   }
 
   // An empty placeholder belongs to the previous request, so its empty state would be wrong.
-  if (!ticketList.data || (ticketList.isPlaceholderData && ticketList.data.items.length === 0)) {
+  if (!ticketList || (isPlaceholderData && ticketList.items.length === 0)) {
     return <TicketListSkeleton />
   }
 
-  if (ticketList.data.items.length === 0) {
+  if (ticketList.items.length === 0) {
     return hasFilters ? (
       <MessagePanel icon={SearchX} title="No matching tickets">
         <p>No ticket matches the current search and status.</p>
@@ -56,7 +62,7 @@ export function TicketList({
     ) : (
       <MessagePanel icon={Inbox} title="No tickets yet">
         <p>Tickets you create show up here, newest first.</p>
-        <button type="button" className="button button--primary" onClick={onCreateTicket}>
+        <button type="button" className="button button--primary" onClick={onNewTicket}>
           Create the first ticket
         </button>
       </MessagePanel>
@@ -65,9 +71,9 @@ export function TicketList({
 
   return (
     <>
-      {ticketList.isError && (
+      {unresolvedError && (
         <div className="ticket-list-panel__message">
-          <ErrorBanner message={`These tickets may be out of date. ${ticketList.error.message}`} onRetry={retry} />
+          <ErrorBanner message={`These tickets may be out of date. ${unresolvedError.message}`} onRetry={retry} />
         </div>
       )}
       <div className="ticket-list-headings" aria-hidden="true">
@@ -77,12 +83,18 @@ export function TicketList({
         <span>Created</span>
       </div>
       <ul
-        className={ticketList.isPlaceholderData ? 'ticket-list ticket-list--updating' : 'ticket-list'}
+        className={isPlaceholderData ? 'ticket-list ticket-list--updating' : 'ticket-list'}
         aria-labelledby="tickets-heading"
-        aria-busy={ticketList.isPlaceholderData}
+        aria-busy={isPlaceholderData}
       >
-        {ticketList.data.items.map((ticket) => (
-          <TicketListItem key={ticket.id} ticket={ticket} onOpen={onOpenTicket} onDelete={onDeleteTicket} />
+        {ticketList.items.map((ticket) => (
+          <TicketListItem
+            key={ticket.id}
+            ticket={ticket}
+            onView={onViewTicket}
+            onDelete={onDeleteTicket}
+            onRemovedWithFocus={onFocusedTicketRemoved}
+          />
         ))}
       </ul>
     </>

@@ -1,96 +1,95 @@
 import { Plus } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Ticket, TicketStatus } from '../../api/ticketContracts.ts'
 import { AppLogo } from '../../components/AppLogo.tsx'
-import { TicketPagination } from './TicketPagination.tsx'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue.ts'
 import { CreateTicketDrawer } from './CreateTicketDrawer.tsx'
 import { DeleteTicketDialog } from './DeleteTicketDialog.tsx'
-import { TicketSummaryPanel } from './TicketSummaryPanel.tsx'
 import { TicketDetailsDrawer } from './TicketDetailsDrawer.tsx'
-import { TicketListFilters } from './TicketListFilters.tsx'
 import { TicketList } from './TicketList.tsx'
+import { TicketListFilters } from './TicketListFilters.tsx'
+import { TicketPagination } from './TicketPagination.tsx'
+import { TicketSummaryPanel } from './TicketSummaryPanel.tsx'
 import { useTicketList } from './ticketHooks.ts'
 
+const FIRST_PAGE = 1
 const TICKETS_PER_PAGE = 10
 const TITLE_SEARCH_DEBOUNCE_MS = 300
 
-interface SelectedPage {
-  page: number
-  statusFilter: TicketStatus | null
-  titleSearchText: string
-}
-
-type OpenDialog = { kind: 'create' } | { kind: 'details' | 'delete'; ticket: Ticket }
+type ActiveDialog = { kind: 'create' } | { kind: 'details' | 'delete'; ticket: Ticket }
 
 export function TicketsPage() {
   const [statusFilter, setStatusFilter] = useState<TicketStatus | null>(null)
   const [titleSearchInput, setTitleSearchInput] = useState('')
-  const [selectedPage, setSelectedPage] = useState<SelectedPage>({
-    page: 1,
-    statusFilter: null,
-    titleSearchText: '',
-  })
-  const [openDialog, setOpenDialog] = useState<OpenDialog | null>(null)
+  const [titleSearchText, setTitleSearchText] = useState('')
+  const [currentPage, setCurrentPage] = useState(FIRST_PAGE)
+  const [activeDialog, setActiveDialog] = useState<ActiveDialog | null>(null)
   const ticketListHeadingRef = useRef<HTMLHeadingElement>(null)
 
-  const titleSearchText = useDebouncedValue(titleSearchInput.trim(), TITLE_SEARCH_DEBOUNCE_MS)
+  // The page is reset in the same render as the search text, so the list is requested only once.
+  const debouncedTitleSearch = useDebouncedValue(titleSearchInput.trim(), TITLE_SEARCH_DEBOUNCE_MS)
+  if (debouncedTitleSearch !== titleSearchText) {
+    setTitleSearchText(debouncedTitleSearch)
+    setCurrentPage(FIRST_PAGE)
+  }
 
-  // A page number only applies to the filter it was chosen under.
-  const currentPage =
-    selectedPage.statusFilter === statusFilter && selectedPage.titleSearchText === titleSearchText
-      ? selectedPage.page
-      : 1
-
-  const ticketList = useTicketList({
+  const ticketListQuery = useTicketList({
     status: statusFilter,
     titleSearchText,
     page: currentPage,
     pageSize: TICKETS_PER_PAGE,
   })
-  const totalCount = ticketList.data?.total_count ?? 0
-  const totalPages = ticketList.data?.total_pages ?? 0
-
-  function goToPage(page: number) {
-    setSelectedPage({ page, statusFilter, titleSearchText })
-  }
+  const loadedTicketList = ticketListQuery.isPlaceholderData ? undefined : ticketListQuery.data
+  const totalCount = ticketListQuery.data?.total_count ?? 0
+  const totalPages = ticketListQuery.data?.total_pages ?? 0
 
   // Step back if the current page no longer exists, for example after deleting its last ticket.
-  if (totalPages > 0 && currentPage > totalPages) {
-    goToPage(totalPages)
+  if (loadedTicketList && totalPages > 0 && currentPage > totalPages) {
+    setCurrentPage(totalPages)
   }
 
-  function closeDialog() {
-    setOpenDialog(null)
-  }
+  const focusTicketListHeading = useCallback(() => {
+    ticketListHeadingRef.current?.focus({ preventScroll: true })
+  }, [])
 
   function openCreateDrawer() {
-    setOpenDialog({ kind: 'create' })
+    setActiveDialog({ kind: 'create' })
   }
 
   function openDetailsDrawer(ticket: Ticket) {
-    setOpenDialog({ kind: 'details', ticket })
+    setActiveDialog({ kind: 'details', ticket })
   }
 
   function openDeleteDialog(ticket: Ticket) {
-    setOpenDialog({ kind: 'delete', ticket })
+    setActiveDialog({ kind: 'delete', ticket })
   }
 
-  function handleCreated() {
-    closeDialog()
-    goToPage(1)
+  function closeDialog() {
+    flushSync(() => {
+      setActiveDialog(null)
+    })
+    // The browser returns focus to where it was, unless that element has been removed.
+    if (document.activeElement === document.body) {
+      focusTicketListHeading()
+    }
   }
 
-  function handleDeleted() {
-    // The heading cannot take focus until the dialog has closed.
-    flushSync(closeDialog)
-    ticketListHeadingRef.current?.focus()
+  function handleStatusFilterChange(newStatusFilter: TicketStatus | null) {
+    setStatusFilter(newStatusFilter)
+    setCurrentPage(FIRST_PAGE)
   }
 
   function clearFilters() {
     setStatusFilter(null)
     setTitleSearchInput('')
+    setCurrentPage(FIRST_PAGE)
+  }
+
+  function handleTicketCreated() {
+    // Filters could hide the new ticket.
+    clearFilters()
+    closeDialog()
   }
 
   return (
@@ -115,24 +114,25 @@ export function TicketsPage() {
             <h2 id="tickets-heading" ref={ticketListHeadingRef} tabIndex={-1}>
               Tickets
             </h2>
-            {ticketList.data && !ticketList.isPlaceholderData && (
-              <p className="ticket-list-panel__count">{totalCount} found</p>
-            )}
+            <p className="ticket-list-panel__count" role="status">
+              {loadedTicketList && `${totalCount} found`}
+            </p>
             <TicketListFilters
               titleSearchInput={titleSearchInput}
               statusFilter={statusFilter}
               onTitleSearchChange={setTitleSearchInput}
-              onStatusFilterChange={setStatusFilter}
+              onStatusFilterChange={handleStatusFilterChange}
             />
           </div>
 
           <TicketList
-            ticketList={ticketList}
+            ticketListQuery={ticketListQuery}
             hasFilters={statusFilter !== null || titleSearchText !== ''}
-            onOpenTicket={openDetailsDrawer}
+            onViewTicket={openDetailsDrawer}
             onDeleteTicket={openDeleteDialog}
-            onCreateTicket={openCreateDrawer}
+            onNewTicket={openCreateDrawer}
             onClearFilters={clearFilters}
+            onFocusedTicketRemoved={focusTicketListHeading}
           />
 
           {totalPages > 1 && (
@@ -141,18 +141,20 @@ export function TicketsPage() {
               pageSize={TICKETS_PER_PAGE}
               totalCount={totalCount}
               totalPages={totalPages}
-              onPageChange={goToPage}
+              onPageChange={setCurrentPage}
             />
           )}
         </section>
       </main>
 
-      {openDialog?.kind === 'create' && <CreateTicketDrawer onCreated={handleCreated} onClose={closeDialog} />}
-      {openDialog?.kind === 'details' && (
-        <TicketDetailsDrawer ticket={openDialog.ticket} onClose={closeDialog} onDelete={openDeleteDialog} />
+      {activeDialog?.kind === 'create' && (
+        <CreateTicketDrawer onCreated={handleTicketCreated} onClose={closeDialog} />
       )}
-      {openDialog?.kind === 'delete' && (
-        <DeleteTicketDialog ticket={openDialog.ticket} onClose={closeDialog} onDeleted={handleDeleted} />
+      {activeDialog?.kind === 'details' && (
+        <TicketDetailsDrawer ticket={activeDialog.ticket} onClose={closeDialog} onDelete={openDeleteDialog} />
+      )}
+      {activeDialog?.kind === 'delete' && (
+        <DeleteTicketDialog ticket={activeDialog.ticket} onClose={closeDialog} onDeleted={closeDialog} />
       )}
     </>
   )

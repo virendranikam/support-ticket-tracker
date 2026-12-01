@@ -1,28 +1,32 @@
-import { isServiceUnreachable } from '../../api/queryClient.ts'
+import { isServiceUnavailable } from '../../api/httpClient.ts'
 import type { TicketSummary } from '../../api/ticketContracts.ts'
 import { ErrorBanner } from '../../components/ErrorBanner.tsx'
+import { useUnresolvedError } from '../../hooks/useUnresolvedError.ts'
 import { TicketPriorityIcon } from './TicketPriorityIcon.tsx'
 import { TICKET_PRIORITY_LABELS, TICKET_STATUS_ICONS, TICKET_STATUS_LABELS } from './ticketDisplay.ts'
 import { useTicketSummary } from './ticketHooks.ts'
+import { toWholePercentages } from './ticketPercentages.ts'
 
 export function TicketSummaryPanel() {
-  const summary = useTicketSummary()
+  const summaryQuery = useTicketSummary()
+  const unresolvedError = useUnresolvedError(summaryQuery)
 
   function renderContent() {
-    if (summary.data) {
-      return <TicketSummaryFigures summary={summary.data} />
+    if (summaryQuery.data) {
+      return <TicketSummaryFigures summary={summaryQuery.data} />
     }
-    if (summary.isError && !isServiceUnreachable(summary.error)) {
+    if (unresolvedError && !isServiceUnavailable(unresolvedError)) {
       return (
         <ErrorBanner
-          message={`The summary could not be loaded. ${summary.error.message}`}
+          message={`The summary could not be loaded. ${unresolvedError.message}`}
           onRetry={() => {
-            void summary.refetch()
+            void summaryQuery.refetch()
           }}
         />
       )
     }
-    return <TicketSummarySkeleton isLoading={summary.isPending} />
+    // The ticket list explains an outage for the whole page.
+    return <TicketSummarySkeleton isLoading={!unresolvedError} />
   }
 
   return (
@@ -35,8 +39,9 @@ export function TicketSummaryPanel() {
 function TicketSummaryFigures({ summary }: { summary: TicketSummary }) {
   const closedCount = summary.by_status.find(({ status }) => status === 'closed')?.count ?? 0
   const activeCount = summary.total - closedCount
+  const statusPercentages = toWholePercentages(summary.by_status.map(({ count }) => count))
 
-  function shareOf(count: number): number {
+  function percentOf(count: number): number {
     return summary.total === 0 ? 0 : (count / summary.total) * 100
   }
 
@@ -45,7 +50,7 @@ function TicketSummaryFigures({ summary }: { summary: TicketSummary }) {
       <div className="ticket-summary__active">
         <p className="ticket-summary__active-count">{activeCount}</p>
         <p className="ticket-summary__active-label">
-          {activeCount === 1 ? 'ticket needs' : 'tickets need'} attention
+          {activeCount === 1 ? 'active ticket' : 'active tickets'}
           <span>{summary.total} in total</span>
         </p>
       </div>
@@ -65,7 +70,7 @@ function TicketSummaryFigures({ summary }: { summary: TicketSummary }) {
             ))}
         </div>
         <ul className="status-legend">
-          {summary.by_status.map(({ status, count }) => {
+          {summary.by_status.map(({ status, count }, index) => {
             const Icon = TICKET_STATUS_ICONS[status]
             return (
               <li key={status} className={`status-legend__item status-legend__item--${status}`}>
@@ -74,7 +79,7 @@ function TicketSummaryFigures({ summary }: { summary: TicketSummary }) {
                   {TICKET_STATUS_LABELS[status]}
                 </span>
                 <span className="status-legend__value">
-                  <strong>{count}</strong> <span>{Math.round(shareOf(count))}%</span>
+                  <strong>{count}</strong> <span>{statusPercentages[index]}%</span>
                 </span>
               </li>
             )
@@ -96,7 +101,7 @@ function TicketSummaryFigures({ summary }: { summary: TicketSummary }) {
                 aria-hidden="true"
                 title={`${TICKET_PRIORITY_LABELS[priority]}: ${count} of ${summary.total}`}
               >
-                <span className="priority-chart__fill" style={{ width: `${shareOf(count)}%` }} />
+                <span className="priority-chart__fill" style={{ width: `${percentOf(count)}%` }} />
               </span>
               <span className="priority-chart__count">{count}</span>
             </li>
@@ -119,7 +124,7 @@ function TicketSummarySkeleton({ isLoading }: { isLoading: boolean }) {
       )}
       <div className="ticket-summary__active" aria-hidden="true">
         <span className={isLoading ? 'skeleton skeleton--count is-pulsing' : 'skeleton skeleton--count'} />
-        <p className="ticket-summary__active-label">tickets need attention</p>
+        <p className="ticket-summary__active-label">active tickets</p>
       </div>
       <div className={breakdownClass} aria-hidden="true">
         <h2>By status</h2>

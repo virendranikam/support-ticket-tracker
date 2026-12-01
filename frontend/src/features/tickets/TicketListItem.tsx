@@ -1,4 +1,5 @@
 import { Trash2 } from 'lucide-react'
+import { useLayoutEffect, useRef } from 'react'
 import type { Ticket } from '../../api/ticketContracts.ts'
 import { TicketPriorityLabel } from './TicketPriorityLabel.tsx'
 import { TicketStatusSelect } from './TicketStatusSelect.tsx'
@@ -6,19 +7,32 @@ import { TicketTimestamp } from './TicketTimestamp.tsx'
 
 interface TicketListItemProps {
   ticket: Ticket
-  onOpen: (ticket: Ticket) => void
+  onView: (ticket: Ticket) => void
   onDelete: (ticket: Ticket) => void
+  onRemovedWithFocus: () => void
 }
 
-export function TicketListItem({ ticket, onOpen, onDelete }: TicketListItemProps) {
+export function TicketListItem({ ticket, onView, onDelete, onRemovedWithFocus }: TicketListItemProps) {
+  const itemRef = useRef<HTMLLIElement>(null)
+
+  // A status change can move the ticket out of the filtered list while its select has focus.
+  useLayoutEffect(() => {
+    const item = itemRef.current
+    return () => {
+      if (item?.contains(document.activeElement)) {
+        onRemovedWithFocus()
+      }
+    }
+  }, [onRemovedWithFocus])
+
   return (
-    <li className={`ticket-list-item ticket-list-item--${ticket.status}`}>
+    <li ref={itemRef} className={`ticket-list-item ticket-list-item--${ticket.status}`}>
       <div className="ticket-list-item__main">
         <h3 className="ticket-list-item__title">
           <button
             type="button"
             onClick={() => {
-              onOpen(ticket)
+              onView(ticket)
             }}
           >
             {ticket.title}

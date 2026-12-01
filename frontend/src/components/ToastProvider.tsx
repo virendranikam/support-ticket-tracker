@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { ToastContext, type ToastTone } from '../hooks/useToast.ts'
 
 interface Toast {
@@ -13,60 +14,56 @@ const TOAST_DURATION_MS: Record<ToastTone, number> = { success: 4000, error: 800
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
-  const nextId = useRef(1)
-  const toastRegionRef = useRef<HTMLDivElement>(null)
+  const [toastContainer, setToastContainer] = useState<HTMLElement | null>(null)
+  const nextToastId = useRef(1)
 
-  const dismiss = useCallback((id: number) => {
-    setToasts((current) => current.filter((toast) => toast.id !== id))
+  const dismissToast = useCallback((toastId: number) => {
+    setToasts((current) => current.filter((toast) => toast.id !== toastId))
   }, [])
 
   const showToast = useCallback(
     (message: string, tone: ToastTone = 'success') => {
-      const id = nextId.current
-      nextId.current += 1
+      const id = nextToastId.current
+      nextToastId.current += 1
       setToasts((current) => [...current, { id, message, tone }].slice(-MAX_VISIBLE_TOASTS))
       window.setTimeout(() => {
-        dismiss(id)
+        dismissToast(id)
       }, TOAST_DURATION_MS[tone])
     },
-    [dismiss],
+    [dismissToast],
   )
 
-  // Reopening the popover puts it above a dialog that was opened after it.
-  useEffect(() => {
-    const region = toastRegionRef.current
-    if (toasts.length === 0 || !region) {
-      return
-    }
-    region.hidePopover()
-    region.showPopover()
-  }, [toasts])
+  const contextValue = useMemo(() => ({ showToast, setToastContainer }), [showToast])
+
+  const toastRegion = (
+    <div className="toasts" role="status" aria-atomic="false">
+      {toasts.map((toast) => (
+        <div
+          key={toast.id}
+          className={`toast toast--${toast.tone}`}
+          role={toast.tone === 'error' ? 'alert' : undefined}
+        >
+          {toast.tone === 'error' ? <CircleAlert aria-hidden /> : <CircleCheck aria-hidden />}
+          <p>{toast.message}</p>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Dismiss"
+            onClick={() => {
+              dismissToast(toast.id)
+            }}
+          >
+            <X aria-hidden />
+          </button>
+        </div>
+      ))}
+    </div>
+  )
 
   return (
-    <ToastContext value={showToast}>
+    <ToastContext value={contextValue}>
       {children}
-      <div ref={toastRegionRef} className="toasts" popover="manual" role="status">
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={`toast toast--${toast.tone}`}
-            role={toast.tone === 'error' ? 'alert' : undefined}
-          >
-            {toast.tone === 'error' ? <CircleAlert aria-hidden /> : <CircleCheck aria-hidden />}
-            <p>{toast.message}</p>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Dismiss"
-              onClick={() => {
-                dismiss(toast.id)
-              }}
-            >
-              <X aria-hidden />
-            </button>
-          </div>
-        ))}
-      </div>
+      {toastContainer ? createPortal(toastRegion, toastContainer) : toastRegion}
     </ToastContext>
   )
 }

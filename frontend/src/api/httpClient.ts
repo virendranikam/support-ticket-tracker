@@ -4,9 +4,11 @@ interface ProblemDetails {
   errors?: Record<string, string[]>
 }
 
+const REQUEST_TIMEOUT_MS = 30_000
+
 const NO_RESPONSE_STATUS = 0
 const NOT_FOUND_STATUS = 404
-const UNREACHABLE_STATUSES = [NO_RESPONSE_STATUS, 502, 503, 504]
+const SERVICE_UNAVAILABLE_STATUSES = [NO_RESPONSE_STATUS, 502, 503, 504]
 
 export class ApiError extends Error {
   readonly status: number
@@ -16,14 +18,18 @@ export class ApiError extends Error {
     this.name = 'ApiError'
     this.status = status
   }
-
-  get isServiceUnreachable(): boolean {
-    return UNREACHABLE_STATUSES.includes(this.status)
-  }
 }
 
-export function isNotFound(error: Error): boolean {
+export function isNotFound(error: Error | null): boolean {
   return error instanceof ApiError && error.status === NOT_FOUND_STATUS
+}
+
+export function isRejectedRequest(error: Error | null): boolean {
+  return error instanceof ApiError && error.status >= 400 && error.status < 500
+}
+
+export function isServiceUnavailable(error: Error | null): boolean {
+  return error instanceof ApiError && SERVICE_UNAVAILABLE_STATUSES.includes(error.status)
 }
 
 export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
@@ -44,16 +50,21 @@ export async function sendRequest(path: string, init: RequestInit = {}): Promise
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
 
+  const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  const signal = init.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal
+
   let response: Response
   try {
-    response = await fetch(path, { ...init, headers })
+    response = await fetch(path, { ...init, headers, signal })
   } catch (error) {
     if (init.signal?.aborted) {
       // Cancelled by the caller, so there is no failure to report.
       throw error
     }
     throw new ApiError(
-      'Could not reach the server. Check your connection and try again.',
+      timeoutSignal.aborted
+        ? 'The ticket service took too long to answer.'
+        : 'The ticket service could not be reached. Check your connection.',
       NO_RESPONSE_STATUS,
     )
   }
@@ -87,10 +98,8 @@ async function readProblemDetails(response: Response): Promise<ProblemDetails | 
 }
 
 function defaultErrorMessage(status: number): string {
-  if (UNREACHABLE_STATUSES.includes(status)) {
-    return 'The ticket service is not responding. Please try again.'
+  if (SERVICE_UNAVAILABLE_STATUSES.includes(status)) {
+    return 'The ticket service is not responding.'
   }
-  return status >= 500
-    ? 'The server could not process the request. Please try again.'
-    : `The request failed (HTTP ${status}).`
+  return status >= 500 ? 'The server could not process the request.' : `The request failed (HTTP ${status}).`
 }

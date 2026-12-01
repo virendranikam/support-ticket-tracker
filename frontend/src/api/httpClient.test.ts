@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ApiError, getJson } from './httpClient.ts'
+import { ApiError, getJson, isServiceUnavailable } from './httpClient.ts'
 
 function stubFetch(response: Response) {
   vi.stubGlobal(
@@ -22,13 +22,14 @@ function problemResponse(status: number, problem: object): Response {
   })
 }
 
-async function captureError(action: () => Promise<unknown>): Promise<unknown> {
+async function captureApiError(action: () => Promise<unknown>): Promise<ApiError> {
   try {
     await action()
   } catch (error) {
-    return error
+    expect(error).toBeInstanceOf(ApiError)
+    return error as ApiError
   }
-  throw new Error('Expected the action to fail.')
+  throw new Error('Expected the request to fail.')
 }
 
 describe('getJson', () => {
@@ -47,9 +48,8 @@ describe('getJson', () => {
       }),
     )
 
-    const error = await captureError(() => getJson('/api/tickets/7'))
+    const error = await captureApiError(() => getJson('/api/tickets/7'))
 
-    expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ message: 'No ticket with id 7 exists.', status: 404 })
   })
 
@@ -62,7 +62,7 @@ describe('getJson', () => {
       }),
     )
 
-    const error = await captureError(() => getJson('/api/tickets'))
+    const error = await captureApiError(() => getJson('/api/tickets'))
 
     expect(error).toMatchObject({ message: 'Title is required.', status: 400 })
   })
@@ -70,36 +70,41 @@ describe('getJson', () => {
   it('falls back to a generic message when the error body is not JSON', async () => {
     stubFetch(new Response('<html>Internal Server Error</html>', { status: 500 }))
 
-    const error = await captureError(() => getJson('/api/tickets'))
+    const error = await captureApiError(() => getJson('/api/tickets'))
 
     expect(error).toMatchObject({
-      message: 'The server could not process the request. Please try again.',
+      message: 'The server could not process the request.',
       status: 500,
-      isServiceUnreachable: false,
     })
+    expect(isServiceUnavailable(error)).toBe(false)
   })
 
-  it.each([502, 503, 504])('recognises HTTP %i as an unreachable service', async (status) => {
+  it.each([502, 503, 504])('recognises HTTP %i as an unavailable service', async (status) => {
     stubFetch(new Response(null, { status }))
 
-    const error = await captureError(() => getJson('/api/tickets'))
+    const error = await captureApiError(() => getJson('/api/tickets'))
 
-    expect(error).toMatchObject({
-      message: 'The ticket service is not responding. Please try again.',
-      isServiceUnreachable: true,
-    })
+    expect(error.message).toBe('The ticket service is not responding.')
+    expect(isServiceUnavailable(error)).toBe(true)
   })
 
   it('reports a network failure in plain language', async () => {
     stubFetchFailure(new TypeError('Failed to fetch'))
 
-    const error = await captureError(() => getJson('/api/tickets'))
+    const error = await captureApiError(() => getJson('/api/tickets'))
 
-    expect(error).toBeInstanceOf(ApiError)
-    expect(error).toMatchObject({
-      message: 'Could not reach the server. Check your connection and try again.',
-      isServiceUnreachable: true,
-    })
+    expect(error.message).toBe('The ticket service could not be reached. Check your connection.')
+    expect(isServiceUnavailable(error)).toBe(true)
+  })
+
+  it('reports a request that takes too long', async () => {
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
+    stubFetchFailure(new DOMException('The operation timed out.', 'TimeoutError'))
+
+    const error = await captureApiError(() => getJson('/api/tickets'))
+
+    expect(error.message).toBe('The ticket service took too long to answer.')
+    expect(isServiceUnavailable(error)).toBe(true)
   })
 
   it('lets a cancelled request surface as an abort, not as an API error', async () => {
@@ -108,8 +113,6 @@ describe('getJson', () => {
     const controller = new AbortController()
     controller.abort()
 
-    const error = await captureError(() => getJson('/api/tickets', controller.signal))
-
-    expect(error).toBe(abortError)
+    await expect(getJson('/api/tickets', controller.signal)).rejects.toBe(abortError)
   })
 })

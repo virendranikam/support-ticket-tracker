@@ -176,7 +176,7 @@
   appearance: none;
 }
 
-.ticket-status-select select:disabled {
+.ticket-status-select select[aria-busy='true'] {
   cursor: progress;
   opacity: 0.7;
 }

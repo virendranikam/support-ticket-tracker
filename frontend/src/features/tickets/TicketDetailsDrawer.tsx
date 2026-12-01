@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react'
 import type { Ticket } from '../../api/ticketContracts.ts'
 import { Dialog } from '../../components/Dialog.tsx'
 import { ErrorBanner } from '../../components/ErrorBanner.tsx'
+import { useUnresolvedError } from '../../hooks/useUnresolvedError.ts'
 import { TicketPriorityLabel } from './TicketPriorityLabel.tsx'
 import { TicketStatusSelect } from './TicketStatusSelect.tsx'
 import { TicketTimestamp } from './TicketTimestamp.tsx'
@@ -15,12 +16,14 @@ interface TicketDetailsDrawerProps {
 }
 
 export function TicketDetailsDrawer({ ticket: listedTicket, onClose, onDelete }: TicketDetailsDrawerProps) {
-  const { data: ticket = listedTicket, error } = useTicketDetails(listedTicket)
+  const detailsQuery = useTicketDetails(listedTicket)
+  const unresolvedError = useUnresolvedError(detailsQuery)
+  const ticket = detailsQuery.data ?? listedTicket
 
   return (
     <Dialog title={`Ticket #${ticket.id}`} variant="drawer" closeOnBackdropClick onClose={onClose}>
       <div className="dialog__body">
-        {error && <ErrorBanner message={error.message} />}
+        {unresolvedError && <ErrorBanner message={unresolvedError.message} />}
         <h3 className="ticket-details__title">{ticket.title}</h3>
 
         <dl className="ticket-details__facts">

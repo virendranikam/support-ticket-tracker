@@ -2,15 +2,16 @@ import { RotateCw, ServerOff } from 'lucide-react'
 import { MessagePanel } from './MessagePanel.tsx'
 
 interface ServiceUnavailablePanelProps {
+  reason: string
   isRetrying: boolean
   onRetry: () => void
 }
 
-export function ServiceUnavailablePanel({ isRetrying, onRetry }: ServiceUnavailablePanelProps) {
+export function ServiceUnavailablePanel({ reason, isRetrying, onRetry }: ServiceUnavailablePanelProps) {
   return (
-    <MessagePanel icon={ServerOff} title="Can't reach the ticket service" tone="danger">
-      <p>The server is not responding. This page keeps trying and loads your tickets as soon as it is back.</p>
-      <button type="button" className="button" disabled={isRetrying} onClick={onRetry}>
+    <MessagePanel icon={ServerOff} title="The ticket service is unavailable" tone="error">
+      <p>{reason} This page keeps trying and loads your tickets as soon as it is back.</p>
+      <button type="button" className="button" onClick={onRetry}>
         <RotateCw aria-hidden className={isRetrying ? 'is-spinning' : undefined} />
         Try now
       </button>

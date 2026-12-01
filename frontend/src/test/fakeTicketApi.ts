@@ -7,7 +7,7 @@ export interface RecordedRequest {
   body: unknown
 }
 
-type Reply = () => Response
+type Reply = (request: RecordedRequest) => Response | Promise<Response>
 
 interface FakeTicketApiOptions {
   tickets?: Ticket[]
@@ -18,7 +18,7 @@ interface FakeTicketApiOptions {
   summaryReplies?: Reply[]
   detailsReply?: Reply
   createReply?: Reply
-  statusReply?: Reply
+  changeStatusReply?: Reply
   deleteReply?: Reply
 }
 
@@ -32,8 +32,27 @@ export function jsonReply(body: unknown, status = 200): Reply {
     })
 }
 
-export function unreachableReply(): Reply {
+export function serviceUnavailableReply(): Reply {
   return () => new Response(null, { status: 502 })
+}
+
+export function networkFailureReply(): Reply {
+  return () => {
+    throw new TypeError('Failed to fetch')
+  }
+}
+
+/** A reply that stays pending until it is sent. */
+export function delayedReply(reply: Reply) {
+  let send = () => undefined as void
+  const isSent = new Promise<void>((resolve) => {
+    send = resolve
+  })
+  const pendingReply: Reply = async (request) => {
+    await isSent
+    return reply(request)
+  }
+  return { reply: pendingReply, send }
 }
 
 export function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
@@ -69,47 +88,48 @@ function summaryOf(tickets: Ticket[]): TicketSummary {
 
 function inOrder(replies: Reply[]): Reply {
   let used = 0
-  return () => {
+  return (request) => {
     const reply = replies[Math.min(used, replies.length - 1)]
     used += 1
-    return reply()
+    return reply(request)
   }
 }
 
-export function stubTicketApi(options: FakeTicketApiOptions = {}) {
+export function installFakeTicketApi(options: FakeTicketApiOptions = {}) {
   const tickets = options.tickets ?? []
   const listReply = inOrder(options.listReplies ?? [jsonReply(ticketListOf(tickets, options.totalPages))])
   const summaryReply = inOrder(options.summaryReplies ?? [jsonReply(summaryOf(tickets))])
   const requests: RecordedRequest[] = []
 
-  function replyTo({ method, url, body }: RecordedRequest): Response {
+  function replyTo(request: RecordedRequest) {
+    const { method, url, body } = request
     const ticket = tickets.find(({ id }) => url.split('/').includes(String(id))) ?? makeTicket()
 
     switch (method) {
       case 'POST':
-        return (options.createReply ?? jsonReply(makeTicket({ id: 99 }), 201))()
+        return (options.createReply ?? jsonReply(makeTicket({ id: 99 }), 201))(request)
       case 'PATCH':
-        return (options.statusReply ?? jsonReply({ ...ticket, ...(body as object) }))()
+        return (options.changeStatusReply ?? jsonReply({ ...ticket, ...(body as object) }))(request)
       case 'DELETE':
-        return (options.deleteReply ?? (() => new Response(null, { status: 204 })))()
+        return (options.deleteReply ?? (() => new Response(null, { status: 204 })))(request)
       default:
         if (url.startsWith('/api/tickets/summary')) {
-          return summaryReply()
+          return summaryReply(request)
         }
-        return TICKET_DETAILS_URL.test(url) ? (options.detailsReply ?? jsonReply(ticket))() : listReply()
+        return TICKET_DETAILS_URL.test(url) ? (options.detailsReply ?? jsonReply(ticket))(request) : listReply(request)
     }
   }
 
   vi.stubGlobal(
     'fetch',
-    vi.fn<typeof fetch>((input, init) => {
+    vi.fn<typeof fetch>(async (input, init) => {
       const request = {
         method: init?.method ?? 'GET',
         url: typeof input === 'string' ? input : input.toString(),
         body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
       }
       requests.push(request)
-      return Promise.resolve(replyTo(request))
+      return replyTo(request)
     }),
   )
 

@@ -47,7 +47,7 @@ export function useTicketSummary() {
 
 export function useCreateTicket() {
   const queryClient = useQueryClient()
-  const showToast = useToast()
+  const { showToast } = useToast()
 
   return useMutation({
     mutationFn: createTicket,
@@ -58,13 +58,14 @@ export function useCreateTicket() {
   })
 }
 
-export function useChangeTicketStatus() {
+export function useChangeTicketStatus(ticketId: number) {
   const queryClient = useQueryClient()
-  const showToast = useToast()
+  const { showToast } = useToast()
 
   return useMutation({
-    mutationFn: ({ ticketId, status }: { ticketId: number; status: TicketStatus }) =>
-      changeTicketStatus(ticketId, status),
+    mutationFn: (status: TicketStatus) => changeTicketStatus(ticketId, status),
+    // Changes to one ticket run one after another, so the last choice always wins.
+    scope: { id: `ticket-${ticketId}-status` },
     onSuccess: (ticket) => {
       showToast(`Ticket #${ticket.id} is now ${TICKET_STATUS_LABELS[ticket.status].toLowerCase()}.`)
     },
@@ -77,7 +78,7 @@ export function useChangeTicketStatus() {
 
 export function useDeleteTicket() {
   const queryClient = useQueryClient()
-  const showToast = useToast()
+  const { showToast } = useToast()
 
   return useMutation({
     mutationFn: deleteTicket,

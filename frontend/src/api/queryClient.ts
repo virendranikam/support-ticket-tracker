@@ -1,18 +1,19 @@
 import { QueryClient } from '@tanstack/react-query'
-import { ApiError } from './httpClient.ts'
+import { isRejectedRequest, isServiceUnavailable } from './httpClient.ts'
 
 const RECONNECT_INTERVAL_MS = 5000
-
-export function isServiceUnreachable(error: Error | null): boolean {
-  return error instanceof ApiError && error.isServiceUnreachable
-}
 
 export function createQueryClient(maxRetryCount: number): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        retry: maxRetryCount,
-        refetchInterval: (query) => (isServiceUnreachable(query.state.error) ? RECONNECT_INTERVAL_MS : false),
+        // The default pauses requests while offline, which looks like endless loading.
+        networkMode: 'always',
+        retry: (failureCount, error) => failureCount < maxRetryCount && !isRejectedRequest(error),
+        refetchInterval: (query) => (isServiceUnavailable(query.state.error) ? RECONNECT_INTERVAL_MS : false),
+      },
+      mutations: {
+        networkMode: 'always',
       },
     },
   })

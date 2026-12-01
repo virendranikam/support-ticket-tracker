@@ -41,7 +41,7 @@
   height: 26px;
 }
 
-.message-panel--danger .message-panel__icon {
+.message-panel--error .message-panel__icon {
   background: var(--color-danger-background);
   color: var(--color-danger);
 }
@@ -76,27 +76,18 @@
 }
 
 .toasts {
-  position: fixed;
-  inset: auto auto 0 50%;
-  width: max-content;
-  max-width: 100vw;
-  margin: 0;
-  padding: 16px;
-  padding-bottom: max(20px, env(safe-area-inset-bottom));
-  border: 0;
-  background: none;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.toasts:popover-open {
   display: grid;
+  position: fixed;
+  z-index: 1;
+  inset: auto auto 0 50%;
   gap: 8px;
   justify-items: center;
-}
-
-.toasts:empty {
-  display: none;
+  width: max-content;
+  max-width: 100vw;
+  padding: 16px;
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .toast {

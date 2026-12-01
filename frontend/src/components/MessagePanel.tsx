@@ -4,13 +4,13 @@ import type { ReactNode } from 'react'
 interface MessagePanelProps {
   icon: LucideIcon
   title: string
-  tone?: 'neutral' | 'danger'
+  tone?: 'neutral' | 'error'
   children: ReactNode
 }
 
 export function MessagePanel({ icon: Icon, title, tone = 'neutral', children }: MessagePanelProps) {
   return (
-    <div className={`message-panel message-panel--${tone}`} role={tone === 'danger' ? 'alert' : undefined}>
+    <div className={`message-panel message-panel--${tone}`} role={tone === 'error' ? 'alert' : undefined}>
       <span className="message-panel__icon">
         <Icon aria-hidden />
       </span>

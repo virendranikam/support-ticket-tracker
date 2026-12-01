@@ -19,7 +19,7 @@
     transform: translateX(32px);
   }
 
-  .dialog--modal[open] {
+  .dialog--centered[open] {
     transform: translateY(12px);
   }
 
@@ -35,7 +35,7 @@
   margin: 0 0 0 auto;
 }
 
-.dialog--modal {
+.dialog--centered {
   width: min(440px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   margin: auto;
@@ -84,7 +84,7 @@
   overscroll-behavior: contain;
 }
 
-.dialog--modal .dialog__body {
+.dialog--centered .dialog__body {
   gap: 14px;
   padding-top: 0;
   color: var(--color-text-secondary);
