@@ -1,8 +1,8 @@
 import { Trash2 } from 'lucide-react'
-import type { Ticket } from '../../api/types.ts'
-import { PriorityLabel } from './PriorityLabel.tsx'
-import { StatusSelect } from './StatusSelect.tsx'
-import { TicketDate } from './TicketDate.tsx'
+import type { Ticket } from '../../api/ticketContracts.ts'
+import { TicketPriorityLabel } from './TicketPriorityLabel.tsx'
+import { TicketStatusSelect } from './TicketStatusSelect.tsx'
+import { TicketTimestamp } from './TicketTimestamp.tsx'
 
 interface TicketListItemProps {
   ticket: Ticket
@@ -12,9 +12,9 @@ interface TicketListItemProps {
 
 export function TicketListItem({ ticket, onOpen, onDelete }: TicketListItemProps) {
   return (
-    <li className={`ticket ticket--${ticket.status}`}>
-      <div className="ticket__main">
-        <h3 className="ticket__title">
+    <li className={`ticket-list-item ticket-list-item--${ticket.status}`}>
+      <div className="ticket-list-item__main">
+        <h3 className="ticket-list-item__title">
           <button
             type="button"
             onClick={() => {
@@ -24,23 +24,23 @@ export function TicketListItem({ ticket, onOpen, onDelete }: TicketListItemProps
             {ticket.title}
           </button>
         </h3>
-        <p className="ticket__excerpt">
-          <span className="ticket__id">#{ticket.id}</span> {ticket.description}
+        <p className="ticket-list-item__excerpt">
+          <span className="ticket-list-item__id">#{ticket.id}</span> {ticket.description}
         </p>
       </div>
-      <div className="ticket__priority">
-        <PriorityLabel priority={ticket.priority} />
+      <div className="ticket-list-item__priority">
+        <TicketPriorityLabel priority={ticket.priority} />
       </div>
-      <div className="ticket__status">
-        <StatusSelect ticket={ticket} />
+      <div className="ticket-list-item__status">
+        <TicketStatusSelect ticket={ticket} />
       </div>
-      <p className="ticket__created">
+      <p className="ticket-list-item__created">
         <span className="visually-hidden">Created </span>
-        <TicketDate timestamp={ticket.created_at} />
+        <TicketTimestamp timestamp={ticket.created_at} />
       </p>
       <button
         type="button"
-        className="icon-button icon-button--danger ticket__delete"
+        className="icon-button icon-button--danger ticket-list-item__delete"
         aria-label={`Delete ticket ${ticket.id}: ${ticket.title}`}
         title="Delete"
         onClick={() => {

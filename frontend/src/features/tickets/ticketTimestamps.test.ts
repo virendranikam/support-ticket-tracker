@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDateTime, formatRelativeTime } from './ticketDates.ts'
+import { formatDateTime, formatRelativeTime } from './ticketTimestamps.ts'
 
 const NOW = new Date('2026-06-15T12:00:00Z')
 

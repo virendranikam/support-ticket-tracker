@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { PagedResponse, Ticket, TicketSummary } from '../api/types.ts'
+import type { Ticket, TicketListResponse, TicketSummary } from '../api/ticketContracts.ts'
 
 export interface RecordedRequest {
   method: string
@@ -16,13 +16,13 @@ interface FakeTicketApiOptions {
   listReplies?: Reply[]
   /** Replies to successive summary requests. The last one repeats. */
   summaryReplies?: Reply[]
-  detailReply?: Reply
+  detailsReply?: Reply
   createReply?: Reply
   statusReply?: Reply
   deleteReply?: Reply
 }
 
-const DETAIL_URL = /^\/api\/tickets\/\d+$/
+const TICKET_DETAILS_URL = /^\/api\/tickets\/\d+$/
 
 export function jsonReply(body: unknown, status = 200): Reply {
   return () =>
@@ -49,7 +49,7 @@ export function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
   }
 }
 
-export function pageOf(tickets: Ticket[], totalPages = 1): PagedResponse<Ticket> {
+export function ticketListOf(tickets: Ticket[], totalPages = 1): TicketListResponse {
   return { items: tickets, page: 1, page_size: 10, total_count: tickets.length, total_pages: totalPages }
 }
 
@@ -78,7 +78,7 @@ function inOrder(replies: Reply[]): Reply {
 
 export function stubTicketApi(options: FakeTicketApiOptions = {}) {
   const tickets = options.tickets ?? []
-  const listReply = inOrder(options.listReplies ?? [jsonReply(pageOf(tickets, options.totalPages))])
+  const listReply = inOrder(options.listReplies ?? [jsonReply(ticketListOf(tickets, options.totalPages))])
   const summaryReply = inOrder(options.summaryReplies ?? [jsonReply(summaryOf(tickets))])
   const requests: RecordedRequest[] = []
 
@@ -96,7 +96,7 @@ export function stubTicketApi(options: FakeTicketApiOptions = {}) {
         if (url.startsWith('/api/tickets/summary')) {
           return summaryReply()
         }
-        return DETAIL_URL.test(url) ? (options.detailReply ?? jsonReply(ticket))() : listReply()
+        return TICKET_DETAILS_URL.test(url) ? (options.detailsReply ?? jsonReply(ticket))() : listReply()
     }
   }
 
@@ -115,9 +115,9 @@ export function stubTicketApi(options: FakeTicketApiOptions = {}) {
 
   return {
     requests,
-    getCount: (url: string) =>
+    countGetRequests: (url: string) =>
       requests.filter((request) => request.method === 'GET' && request.url === url).length,
-    writes: () =>
+    writeRequests: () =>
       requests
         .filter((request) => request.method !== 'GET')
         .map((request) => `${request.method} ${request.url}`),

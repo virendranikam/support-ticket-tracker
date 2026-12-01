@@ -4,12 +4,12 @@ import { useId, useLayoutEffect, useRef, type PointerEvent, type ReactNode, type
 interface DialogProps {
   title: string
   variant: 'drawer' | 'modal'
-  closeOnBackdrop?: boolean
+  closeOnBackdropClick?: boolean
   onClose: () => void
   children: ReactNode
 }
 
-export function Dialog({ title, variant, closeOnBackdrop = false, onClose, children }: DialogProps) {
+export function Dialog({ title, variant, closeOnBackdropClick = false, onClose, children }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -28,7 +28,7 @@ export function Dialog({ title, variant, closeOnBackdrop = false, onClose, child
   }
 
   function handlePointerDown(event: PointerEvent) {
-    if (closeOnBackdrop && event.target === event.currentTarget) {
+    if (closeOnBackdropClick && event.target === event.currentTarget) {
       onClose()
     }
   }

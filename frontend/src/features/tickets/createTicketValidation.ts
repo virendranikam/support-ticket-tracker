@@ -1,20 +1,20 @@
-import type { TicketPriority } from '../../api/types.ts'
+import type { TicketPriority } from '../../api/ticketContracts.ts'
 
 // Same limits as the API.
 export const TITLE_MAX_LENGTH = 120
 export const DESCRIPTION_MAX_LENGTH = 4000
 
-export interface TicketFormValues {
+export interface CreateTicketFormValues {
   title: string
   description: string
   priority: TicketPriority
 }
 
-export type TicketFormField = 'title' | 'description'
-export type TicketFormErrors = Partial<Record<TicketFormField, string>>
+export type CreateTicketFormField = 'title' | 'description'
+export type CreateTicketFormErrors = Partial<Record<CreateTicketFormField, string>>
 
-export function validateTicketForm(values: TicketFormValues): TicketFormErrors {
-  const errors: TicketFormErrors = {}
+export function validateCreateTicketForm(values: CreateTicketFormValues): CreateTicketFormErrors {
+  const errors: CreateTicketFormErrors = {}
 
   const title = values.title.trim()
   if (title.length === 0) {

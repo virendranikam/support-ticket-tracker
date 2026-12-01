@@ -1,13 +1,13 @@
 import { CircleAlert } from 'lucide-react'
 
-interface ErrorMessageProps {
+interface ErrorBannerProps {
   message: string
   onRetry?: () => void
 }
 
-export function ErrorMessage({ message, onRetry }: ErrorMessageProps) {
+export function ErrorBanner({ message, onRetry }: ErrorBannerProps) {
   return (
-    <div className="alert" role="alert">
+    <div className="error-banner" role="alert">
       <CircleAlert aria-hidden />
       <p>{message}</p>
       {onRetry && (

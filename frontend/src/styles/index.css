@@ -1,8 +1,8 @@
 @import './tokens.css';
 @import './base.css';
 @import './controls.css';
-@import './dialog.css';
-@import './feedback.css';
-@import './page.css';
-@import './summary.css';
-@import './tickets.css';
+@import './messages.css';
+@import './dialogs.css';
+@import './page-layout.css';
+@import './ticket-summary.css';
+@import './ticket-list.css';

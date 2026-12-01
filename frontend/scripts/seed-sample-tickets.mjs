@@ -1,4 +1,4 @@
-const apiUrl = process.env.API_URL ?? 'http://localhost:5080'
+const ticketApiUrl = process.env.TICKET_API_URL ?? 'http://localhost:5080'
 
 const sampleTickets = [
   { title: 'Outlook calendar shows the wrong time zone', status: 'closed', priority: 'low' },
@@ -49,7 +49,7 @@ const sampleTickets = [
 ]
 
 for (const ticket of sampleTickets) {
-  const response = await fetch(`${apiUrl}/api/tickets`, {
+  const response = await fetch(`${ticketApiUrl}/api/tickets`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(ticket),
@@ -61,4 +61,4 @@ for (const ticket of sampleTickets) {
   }
 }
 
-console.log(`Created ${sampleTickets.length} sample tickets at ${apiUrl}.`)
+console.log(`Created ${sampleTickets.length} sample tickets at ${ticketApiUrl}.`)

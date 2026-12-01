@@ -1,0 +1,263 @@
+.ticket-list {
+  transition: opacity 150ms;
+}
+
+.ticket-list--updating {
+  opacity: 0.5;
+}
+
+.ticket-list-headings {
+  display: none;
+}
+
+.ticket-list-item,
+.ticket-list-skeleton {
+  padding: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.ticket-list-item {
+  position: relative;
+  display: grid;
+  grid-template-areas:
+    'main main main delete'
+    'priority created status status';
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 10px 14px;
+  align-items: center;
+  transition: background-color 120ms;
+}
+
+.ticket-list-item:hover {
+  background: var(--color-surface-hover);
+}
+
+.ticket-list-item:last-child {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.ticket-list-skeleton {
+  display: grid;
+  gap: 10px;
+  padding-block: 22px;
+}
+
+.ticket-list-item__main {
+  display: grid;
+  grid-area: main;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ticket-list-item__title {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.ticket-list-item__title button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* Extends the title's click area to the whole row. */
+.ticket-list-item__title button::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.ticket-list-item__title button:focus-visible {
+  outline: none;
+}
+
+.ticket-list-item:has(.ticket-list-item__title button:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.ticket-list-item:hover .ticket-list-item__title button {
+  color: var(--color-accent);
+}
+
+.ticket-list-item__excerpt {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ticket-list-item__id {
+  margin-right: 4px;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.ticket-list-item--closed .ticket-list-item__title {
+  color: var(--color-text-muted);
+}
+
+.ticket-list-item__priority {
+  display: flex;
+  grid-area: priority;
+}
+
+.ticket-list-item__created {
+  grid-area: created;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ticket-list-item__status {
+  grid-area: status;
+}
+
+.ticket-list-item__status,
+.ticket-list-item__delete {
+  position: relative;
+  z-index: 1;
+}
+
+.ticket-list-item__delete {
+  grid-area: delete;
+  align-self: start;
+  justify-self: end;
+  margin: -6px -8px 0 0;
+}
+
+.ticket-priority {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+}
+
+.ticket-priority--low {
+  color: var(--color-text-muted);
+}
+
+.ticket-priority--high {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.ticket-status-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.ticket-status-select select {
+  min-height: 32px;
+  padding: 0 30px 0 32px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  font-weight: inherit;
+  cursor: pointer;
+  appearance: none;
+}
+
+.ticket-status-select select:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.ticket-status-select option {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.ticket-status-select__icon,
+.ticket-status-select__chevron {
+  position: absolute;
+  pointer-events: none;
+}
+
+.ticket-status-select__icon {
+  left: 11px;
+}
+
+.ticket-status-select__chevron {
+  right: 9px;
+  opacity: 0.7;
+}
+
+.ticket-status-select:hover {
+  box-shadow: inset 0 0 0 1px currentcolor;
+}
+
+.ticket-status-select--open {
+  background: var(--color-status-open-background);
+  color: var(--color-status-open-text);
+}
+
+.ticket-status-select--in_progress {
+  background: var(--color-status-in-progress-background);
+  color: var(--color-status-in-progress-text);
+}
+
+.ticket-status-select--closed {
+  background: var(--color-status-closed-background);
+  color: var(--color-status-closed-text);
+}
+
+@media (pointer: coarse) {
+  .ticket-status-select select {
+    min-height: 40px;
+  }
+}
+
+@media (min-width: 720px) {
+  .ticket-list-item,
+  .ticket-list-skeleton {
+    padding-inline: 24px;
+  }
+}
+
+@media (min-width: 880px) {
+  .ticket-list-headings,
+  .ticket-list-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 96px 152px 116px 36px;
+    gap: 16px;
+    padding-inline: 24px;
+  }
+
+  .ticket-list-headings {
+    padding-block: 9px;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface-sunken);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+  }
+
+  .ticket-list-item {
+    grid-template-areas: 'main priority status created delete';
+    padding-block: 14px;
+  }
+
+  .ticket-list-item__delete {
+    align-self: center;
+    margin: 0;
+  }
+}

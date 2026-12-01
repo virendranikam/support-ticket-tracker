@@ -3,16 +3,16 @@ import { ApiError } from './httpClient.ts'
 
 const RECONNECT_INTERVAL_MS = 5000
 
-export function isUnreachable(error: Error | null): boolean {
-  return error instanceof ApiError && error.isUnreachable
+export function isServiceUnreachable(error: Error | null): boolean {
+  return error instanceof ApiError && error.isServiceUnreachable
 }
 
-export function createQueryClient(retry: number): QueryClient {
+export function createQueryClient(maxRetryCount: number): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        retry,
-        refetchInterval: (query) => (isUnreachable(query.state.error) ? RECONNECT_INTERVAL_MS : false),
+        retry: maxRetryCount,
+        refetchInterval: (query) => (isServiceUnreachable(query.state.error) ? RECONNECT_INTERVAL_MS : false),
       },
     },
   })

@@ -1,28 +1,28 @@
 import { ChevronDown } from 'lucide-react'
 import type { ChangeEvent } from 'react'
-import { isTicketStatus, TICKET_STATUSES, type Ticket } from '../../api/types.ts'
-import { STATUS_ICONS, STATUS_LABELS } from './ticketLabels.ts'
-import { useChangeTicketStatus } from './ticketQueries.ts'
+import { isTicketStatus, TICKET_STATUSES, type Ticket } from '../../api/ticketContracts.ts'
+import { TICKET_STATUS_ICONS, TICKET_STATUS_LABELS } from './ticketDisplay.ts'
+import { useChangeTicketStatus } from './ticketHooks.ts'
 
-interface StatusSelectProps {
+interface TicketStatusSelectProps {
   ticket: Ticket
 }
 
-export function StatusSelect({ ticket }: StatusSelectProps) {
+export function TicketStatusSelect({ ticket }: TicketStatusSelectProps) {
   const changeStatus = useChangeTicketStatus()
   const shownStatus = changeStatus.isPending ? changeStatus.variables.status : ticket.status
-  const Icon = STATUS_ICONS[shownStatus]
+  const Icon = TICKET_STATUS_ICONS[shownStatus]
 
   function handleChange(event: ChangeEvent<HTMLSelectElement>) {
     const status = event.target.value
     if (isTicketStatus(status)) {
-      changeStatus.mutate({ id: ticket.id, status })
+      changeStatus.mutate({ ticketId: ticket.id, status })
     }
   }
 
   return (
-    <span className={`status-select status-select--${shownStatus}`}>
-      <Icon aria-hidden className="status-select__icon" />
+    <span className={`ticket-status-select ticket-status-select--${shownStatus}`}>
+      <Icon aria-hidden className="ticket-status-select__icon" />
       <select
         aria-label={`Status of ticket ${ticket.id}`}
         value={shownStatus}
@@ -31,11 +31,11 @@ export function StatusSelect({ ticket }: StatusSelectProps) {
       >
         {TICKET_STATUSES.map((status) => (
           <option key={status} value={status}>
-            {STATUS_LABELS[status]}
+            {TICKET_STATUS_LABELS[status]}
           </option>
         ))}
       </select>
-      <ChevronDown aria-hidden className="status-select__chevron" />
+      <ChevronDown aria-hidden className="ticket-status-select__chevron" />
     </span>
   )
 }

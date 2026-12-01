@@ -1,6 +1,6 @@
-import { TICKET_PRIORITIES, type TicketPriority } from '../../api/types.ts'
+import { TICKET_PRIORITIES, type TicketPriority } from '../../api/ticketContracts.ts'
 
-interface PriorityIconProps {
+interface TicketPriorityIconProps {
   priority: TicketPriority
 }
 
@@ -10,7 +10,7 @@ const BARS = [
   { x: 12, y: 1, height: 14 },
 ]
 
-export function PriorityIcon({ priority }: PriorityIconProps) {
+export function TicketPriorityIcon({ priority }: TicketPriorityIconProps) {
   const filledBars = TICKET_PRIORITIES.indexOf(priority) + 1
 
   return (

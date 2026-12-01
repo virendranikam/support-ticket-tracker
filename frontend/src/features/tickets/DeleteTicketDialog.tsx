@@ -1,7 +1,8 @@
-import type { Ticket } from '../../api/types.ts'
+import { isNotFound } from '../../api/httpClient.ts'
+import type { Ticket } from '../../api/ticketContracts.ts'
 import { Dialog } from '../../components/Dialog.tsx'
-import { ErrorMessage } from '../../components/ErrorMessage.tsx'
-import { useDeleteTicket } from './ticketQueries.ts'
+import { ErrorBanner } from '../../components/ErrorBanner.tsx'
+import { useDeleteTicket } from './ticketHooks.ts'
 
 interface DeleteTicketDialogProps {
   ticket: Ticket
@@ -13,14 +14,14 @@ export function DeleteTicketDialog({ ticket, onClose, onDeleted }: DeleteTicketD
   const deleteTicket = useDeleteTicket()
 
   return (
-    <Dialog title="Delete this ticket?" variant="modal" closeOnBackdrop onClose={onClose}>
+    <Dialog title="Delete this ticket?" variant="modal" closeOnBackdropClick onClose={onClose}>
       <div className="dialog__body">
-        <p className="delete-summary">
+        <p className="ticket-to-delete">
           <strong>{ticket.title}</strong>
           <span>Ticket #{ticket.id}</span>
         </p>
         <p>The ticket is removed for everyone. This cannot be undone.</p>
-        {deleteTicket.isError && <ErrorMessage message={deleteTicket.error.message} />}
+        {deleteTicket.isError && <ErrorBanner message={deleteTicket.error.message} />}
       </div>
       <footer className="dialog__footer">
         <button type="button" className="button" onClick={onClose}>
@@ -31,7 +32,14 @@ export function DeleteTicketDialog({ ticket, onClose, onDeleted }: DeleteTicketD
           className="button button--danger-solid"
           disabled={deleteTicket.isPending}
           onClick={() => {
-            deleteTicket.mutate(ticket.id, { onSuccess: onDeleted })
+            deleteTicket.mutate(ticket.id, {
+              onSuccess: onDeleted,
+              onError: (error) => {
+                if (isNotFound(error)) {
+                  onDeleted()
+                }
+              },
+            })
           }}
         >
           {deleteTicket.isPending ? 'Deleting…' : 'Delete ticket'}

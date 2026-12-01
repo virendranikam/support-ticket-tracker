@@ -1,51 +1,63 @@
 import { Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import type { Ticket, TicketStatus } from '../../api/types.ts'
-import { Logo } from '../../components/Logo.tsx'
-import { Pagination } from '../../components/Pagination.tsx'
+import type { Ticket, TicketStatus } from '../../api/ticketContracts.ts'
+import { AppLogo } from '../../components/AppLogo.tsx'
+import { TicketPagination } from './TicketPagination.tsx'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue.ts'
-import { CreateTicketForm } from './CreateTicketForm.tsx'
+import { CreateTicketDrawer } from './CreateTicketDrawer.tsx'
 import { DeleteTicketDialog } from './DeleteTicketDialog.tsx'
-import { SummaryPanel } from './SummaryPanel.tsx'
-import { TicketDetails } from './TicketDetails.tsx'
-import { TicketFilters } from './TicketFilters.tsx'
+import { TicketSummaryPanel } from './TicketSummaryPanel.tsx'
+import { TicketDetailsDrawer } from './TicketDetailsDrawer.tsx'
+import { TicketListFilters } from './TicketListFilters.tsx'
 import { TicketList } from './TicketList.tsx'
-import { useTicketList } from './ticketQueries.ts'
+import { useTicketList } from './ticketHooks.ts'
 
-const PAGE_SIZE = 10
-const SEARCH_DEBOUNCE_MS = 300
+const TICKETS_PER_PAGE = 10
+const TITLE_SEARCH_DEBOUNCE_MS = 300
 
-interface PageSelection {
+interface SelectedPage {
   page: number
-  status: TicketStatus | null
-  search: string
+  statusFilter: TicketStatus | null
+  titleSearchText: string
 }
 
 type OpenDialog = { kind: 'create' } | { kind: 'details' | 'delete'; ticket: Ticket }
 
 export function TicketsPage() {
-  const [status, setStatus] = useState<TicketStatus | null>(null)
-  const [searchInput, setSearchInput] = useState('')
-  const [pageSelection, setPageSelection] = useState<PageSelection>({ page: 1, status: null, search: '' })
+  const [statusFilter, setStatusFilter] = useState<TicketStatus | null>(null)
+  const [titleSearchInput, setTitleSearchInput] = useState('')
+  const [selectedPage, setSelectedPage] = useState<SelectedPage>({
+    page: 1,
+    statusFilter: null,
+    titleSearchText: '',
+  })
   const [openDialog, setOpenDialog] = useState<OpenDialog | null>(null)
-  const queueHeadingRef = useRef<HTMLHeadingElement>(null)
+  const ticketListHeadingRef = useRef<HTMLHeadingElement>(null)
 
-  const search = useDebouncedValue(searchInput.trim(), SEARCH_DEBOUNCE_MS)
+  const titleSearchText = useDebouncedValue(titleSearchInput.trim(), TITLE_SEARCH_DEBOUNCE_MS)
 
   // A page number only applies to the filter it was chosen under.
-  const page = pageSelection.status === status && pageSelection.search === search ? pageSelection.page : 1
+  const currentPage =
+    selectedPage.statusFilter === statusFilter && selectedPage.titleSearchText === titleSearchText
+      ? selectedPage.page
+      : 1
 
-  const ticketList = useTicketList({ status, search, page, pageSize: PAGE_SIZE })
+  const ticketList = useTicketList({
+    status: statusFilter,
+    titleSearchText,
+    page: currentPage,
+    pageSize: TICKETS_PER_PAGE,
+  })
   const totalCount = ticketList.data?.total_count ?? 0
   const totalPages = ticketList.data?.total_pages ?? 0
 
-  function goToPage(nextPage: number) {
-    setPageSelection({ page: nextPage, status, search })
+  function goToPage(page: number) {
+    setSelectedPage({ page, statusFilter, titleSearchText })
   }
 
   // Step back if the current page no longer exists, for example after deleting its last ticket.
-  if (totalPages > 0 && page > totalPages) {
+  if (totalPages > 0 && currentPage > totalPages) {
     goToPage(totalPages)
   }
 
@@ -53,15 +65,15 @@ export function TicketsPage() {
     setOpenDialog(null)
   }
 
-  function openCreate() {
+  function openCreateDrawer() {
     setOpenDialog({ kind: 'create' })
   }
 
-  function openDetails(ticket: Ticket) {
+  function openDetailsDrawer(ticket: Ticket) {
     setOpenDialog({ kind: 'details', ticket })
   }
 
-  function openDelete(ticket: Ticket) {
+  function openDeleteDialog(ticket: Ticket) {
     setOpenDialog({ kind: 'delete', ticket })
   }
 
@@ -73,60 +85,60 @@ export function TicketsPage() {
   function handleDeleted() {
     // The heading cannot take focus until the dialog has closed.
     flushSync(closeDialog)
-    queueHeadingRef.current?.focus()
+    ticketListHeadingRef.current?.focus()
   }
 
   function clearFilters() {
-    setStatus(null)
-    setSearchInput('')
+    setStatusFilter(null)
+    setTitleSearchInput('')
   }
 
   return (
     <>
-      <header className="band">
-        <div className="container">
-          <div className="topbar">
-            <Logo />
+      <header className="page-header">
+        <div className="page-container">
+          <div className="page-header__bar">
+            <AppLogo />
             <h1>Support Ticket Tracker</h1>
-            <button type="button" className="button button--on-band" onClick={openCreate}>
+            <button type="button" className="button button--on-header" onClick={openCreateDrawer}>
               <Plus aria-hidden />
               New ticket
             </button>
           </div>
-          <SummaryPanel />
+          <TicketSummaryPanel />
         </div>
       </header>
 
-      <main className="container main">
-        <section className="queue" aria-labelledby="tickets-heading">
-          <div className="queue__header">
-            <h2 id="tickets-heading" ref={queueHeadingRef} tabIndex={-1}>
+      <main className="page-container page-content">
+        <section className="ticket-list-panel" aria-labelledby="tickets-heading">
+          <div className="ticket-list-panel__header">
+            <h2 id="tickets-heading" ref={ticketListHeadingRef} tabIndex={-1}>
               Tickets
             </h2>
             {ticketList.data && !ticketList.isPlaceholderData && (
-              <p className="queue__count">{totalCount} found</p>
+              <p className="ticket-list-panel__count">{totalCount} found</p>
             )}
-            <TicketFilters
-              search={searchInput}
-              status={status}
-              onSearchChange={setSearchInput}
-              onStatusChange={setStatus}
+            <TicketListFilters
+              titleSearchInput={titleSearchInput}
+              statusFilter={statusFilter}
+              onTitleSearchChange={setTitleSearchInput}
+              onStatusFilterChange={setStatusFilter}
             />
           </div>
 
           <TicketList
-            list={ticketList}
-            hasFilters={status !== null || search !== ''}
-            onOpen={openDetails}
-            onDelete={openDelete}
-            onCreate={openCreate}
+            ticketList={ticketList}
+            hasFilters={statusFilter !== null || titleSearchText !== ''}
+            onOpenTicket={openDetailsDrawer}
+            onDeleteTicket={openDeleteDialog}
+            onCreateTicket={openCreateDrawer}
             onClearFilters={clearFilters}
           />
 
           {totalPages > 1 && (
-            <Pagination
-              page={page}
-              pageSize={PAGE_SIZE}
+            <TicketPagination
+              currentPage={currentPage}
+              pageSize={TICKETS_PER_PAGE}
               totalCount={totalCount}
               totalPages={totalPages}
               onPageChange={goToPage}
@@ -135,9 +147,9 @@ export function TicketsPage() {
         </section>
       </main>
 
-      {openDialog?.kind === 'create' && <CreateTicketForm onCreated={handleCreated} onClose={closeDialog} />}
+      {openDialog?.kind === 'create' && <CreateTicketDrawer onCreated={handleCreated} onClose={closeDialog} />}
       {openDialog?.kind === 'details' && (
-        <TicketDetails ticket={openDialog.ticket} onClose={closeDialog} onDelete={openDelete} />
+        <TicketDetailsDrawer ticket={openDialog.ticket} onClose={closeDialog} onDelete={openDeleteDialog} />
       )}
       {openDialog?.kind === 'delete' && (
         <DeleteTicketDialog ticket={openDialog.ticket} onClose={closeDialog} onDeleted={handleDeleted} />

@@ -3,7 +3,9 @@ import { createQueryClient } from './api/queryClient.ts'
 import { ToastProvider } from './components/ToastProvider.tsx'
 import { TicketsPage } from './features/tickets/TicketsPage.tsx'
 
-const queryClient = createQueryClient(1)
+const MAX_RETRY_COUNT = 1
+
+const queryClient = createQueryClient(MAX_RETRY_COUNT)
 
 export default function App() {
   return (

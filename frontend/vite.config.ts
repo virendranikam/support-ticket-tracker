@@ -1,17 +1,17 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
-const apiProxyTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:5080'
+const ticketApiUrl = process.env.TICKET_API_URL ?? 'http://localhost:5080'
 
 export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': apiProxyTarget,
+      '/api': ticketApiUrl,
     },
   },
   test: {
     environment: 'jsdom',
-    setupFiles: './src/test/setup.ts',
+    setupFiles: './src/test/setupTests.ts',
   },
 })

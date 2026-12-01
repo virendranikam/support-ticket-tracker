@@ -75,7 +75,7 @@ describe('getJson', () => {
     expect(error).toMatchObject({
       message: 'The server could not process the request. Please try again.',
       status: 500,
-      isUnreachable: false,
+      isServiceUnreachable: false,
     })
   })
 
@@ -86,7 +86,7 @@ describe('getJson', () => {
 
     expect(error).toMatchObject({
       message: 'The ticket service is not responding. Please try again.',
-      isUnreachable: true,
+      isServiceUnreachable: true,
     })
   })
 
@@ -98,7 +98,7 @@ describe('getJson', () => {
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({
       message: 'Could not reach the server. Check your connection and try again.',
-      isUnreachable: true,
+      isServiceUnreachable: true,
     })
   })
 

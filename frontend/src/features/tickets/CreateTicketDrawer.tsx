@@ -1,33 +1,33 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { TICKET_PRIORITIES } from '../../api/types.ts'
+import { TICKET_PRIORITIES } from '../../api/ticketContracts.ts'
 import { Dialog } from '../../components/Dialog.tsx'
-import { ErrorMessage } from '../../components/ErrorMessage.tsx'
+import { ErrorBanner } from '../../components/ErrorBanner.tsx'
 import { SegmentedControl } from '../../components/SegmentedControl.tsx'
-import { PriorityIcon } from './PriorityIcon.tsx'
+import { TicketPriorityIcon } from './TicketPriorityIcon.tsx'
 import {
   DESCRIPTION_MAX_LENGTH,
   TITLE_MAX_LENGTH,
-  validateTicketForm,
-  type TicketFormValues,
-} from './ticketFormValidation.ts'
-import { PRIORITY_LABELS } from './ticketLabels.ts'
-import { useCreateTicket } from './ticketQueries.ts'
+  validateCreateTicketForm,
+  type CreateTicketFormValues,
+} from './createTicketValidation.ts'
+import { TICKET_PRIORITY_LABELS } from './ticketDisplay.ts'
+import { useCreateTicket } from './ticketHooks.ts'
 
-interface CreateTicketFormProps {
+interface CreateTicketDrawerProps {
   onCreated: () => void
   onClose: () => void
 }
 
-const EMPTY_FORM: TicketFormValues = { title: '', description: '', priority: 'medium' }
+const EMPTY_FORM: CreateTicketFormValues = { title: '', description: '', priority: 'medium' }
 
 const PRIORITY_OPTIONS = TICKET_PRIORITIES.map((priority) => ({
   value: priority,
-  label: PRIORITY_LABELS[priority],
-  icon: <PriorityIcon priority={priority} />,
+  label: TICKET_PRIORITY_LABELS[priority],
+  icon: <TicketPriorityIcon priority={priority} />,
 }))
 
-export function CreateTicketForm({ onCreated, onClose }: CreateTicketFormProps) {
-  const [values, setValues] = useState<TicketFormValues>(EMPTY_FORM)
+export function CreateTicketDrawer({ onCreated, onClose }: CreateTicketDrawerProps) {
+  const [values, setValues] = useState<CreateTicketFormValues>(EMPTY_FORM)
   const [hasTriedToSubmit, setHasTriedToSubmit] = useState(false)
   const createTicket = useCreateTicket()
 
@@ -39,13 +39,13 @@ export function CreateTicketForm({ onCreated, onClose }: CreateTicketFormProps) 
     titleInputRef.current?.focus()
   }, [])
 
-  const errors = hasTriedToSubmit ? validateTicketForm(values) : {}
+  const errors = hasTriedToSubmit ? validateCreateTicketForm(values) : {}
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setHasTriedToSubmit(true)
 
-    const submitErrors = validateTicketForm(values)
+    const submitErrors = validateCreateTicketForm(values)
     if (submitErrors.title) {
       titleInputRef.current?.focus()
       return
@@ -132,7 +132,7 @@ export function CreateTicketForm({ onCreated, onClose }: CreateTicketFormProps) 
             }}
           />
 
-          {createTicket.isError && <ErrorMessage message={createTicket.error.message} />}
+          {createTicket.isError && <ErrorBanner message={createTicket.error.message} />}
         </div>
 
         <footer className="dialog__footer">

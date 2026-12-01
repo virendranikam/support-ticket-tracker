@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createQueryClient } from '../../api/queryClient.ts'
 import { ToastProvider } from '../../components/ToastProvider.tsx'
-import { jsonReply, makeTicket, pageOf, stubTicketApi, unreachableReply } from '../../test/fakeTicketApi.ts'
+import { jsonReply, makeTicket, ticketListOf, stubTicketApi, unreachableReply } from '../../test/fakeTicketApi.ts'
 import { TicketsPage } from './TicketsPage.tsx'
 
 function renderPage() {
@@ -54,7 +54,7 @@ describe('the ticket list', () => {
 
   it('shows an error with a retry button when the API fails', async () => {
     stubTicketApi({
-      listReplies: [jsonReply({ title: 'An error occurred.', status: 500 }, 500), jsonReply(pageOf([makeTicket()]))],
+      listReplies: [jsonReply({ title: 'An error occurred.', status: 500 }, 500), jsonReply(ticketListOf([makeTicket()]))],
     })
     const { user } = renderPage()
 
@@ -71,7 +71,7 @@ describe('the ticket list', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     stubTicketApi({
       tickets: [makeTicket()],
-      listReplies: [unreachableReply(), jsonReply(pageOf([makeTicket()]))],
+      listReplies: [unreachableReply(), jsonReply(ticketListOf([makeTicket()]))],
       summaryReplies: [unreachableReply(), jsonReply({ total: 1, by_status: [], by_priority: [] })],
     })
     renderPage()
@@ -88,7 +88,7 @@ describe('the ticket list', () => {
   it('keeps showing the loaded tickets when a refresh fails', async () => {
     stubTicketApi({
       tickets: [makeTicket()],
-      listReplies: [jsonReply(pageOf([makeTicket()])), unreachableReply()],
+      listReplies: [jsonReply(ticketListOf([makeTicket()])), unreachableReply()],
     })
     const { queryClient } = renderPage()
     await findTicket(/Printer is offline/)
@@ -133,26 +133,26 @@ describe('filtering', () => {
 
     await user.click(screen.getByRole('button', { name: 'Next' }))
     await waitFor(() => {
-      expect(api.getCount('/api/tickets?page=2&page_size=10')).toBe(1)
+      expect(api.countGetRequests('/api/tickets?page=2&page_size=10')).toBe(1)
     })
 
     await user.type(screen.getByLabelText('Search by title'), 'printer')
     await waitFor(() => {
-      expect(api.getCount('/api/tickets?page=1&page_size=10&search=printer')).toBe(1)
+      expect(api.countGetRequests('/api/tickets?page=1&page_size=10&search=printer')).toBe(1)
     })
 
     await user.click(screen.getByRole('radio', { name: 'Closed' }))
     await waitFor(() => {
-      expect(api.getCount('/api/tickets?page=1&page_size=10&status=closed&search=printer')).toBe(1)
+      expect(api.countGetRequests('/api/tickets?page=1&page_size=10&status=closed&search=printer')).toBe(1)
     })
 
     const urls = api.requests.map((request) => request.url)
     expect(urls.filter((url) => url.includes('page=2'))).toEqual(['/api/tickets?page=2&page_size=10'])
-    expect(api.getCount('/api/tickets?page=1&page_size=10')).toBe(1)
+    expect(api.countGetRequests('/api/tickets?page=1&page_size=10')).toBe(1)
   })
 
   it('lets the user clear filters that match nothing', async () => {
-    stubTicketApi({ listReplies: [jsonReply(pageOf([makeTicket()])), jsonReply(pageOf([]))] })
+    stubTicketApi({ listReplies: [jsonReply(ticketListOf([makeTicket()])), jsonReply(ticketListOf([]))] })
     const { user } = renderPage()
     await findTicket(/Printer is offline/)
 
@@ -182,7 +182,7 @@ describe('creating a ticket', () => {
     await user.type(titleInput, 'a'.repeat(121))
 
     expect(screen.getByText('Title must be at most 120 characters.')).toBeInTheDocument()
-    expect(api.writes()).toEqual([])
+    expect(api.writeRequests()).toEqual([])
   })
 
   it('sends trimmed values and confirms the new ticket', async () => {
@@ -258,7 +258,7 @@ describe('ticket details', () => {
     const dialog = within(screen.getByRole('dialog', { name: 'Ticket #7' }))
     expect(dialog.getByText(/First line\.\s+Second line\./)).toBeInTheDocument()
     expect(dialog.getByLabelText('Status of ticket 7')).toHaveValue('open')
-    expect(api.getCount('/api/tickets/7')).toBe(1)
+    expect(api.countGetRequests('/api/tickets/7')).toBe(1)
 
     await user.click(dialog.getByRole('button', { name: 'Done' }))
 
@@ -267,7 +267,7 @@ describe('ticket details', () => {
 
   it('says so when the ticket no longer exists', async () => {
     const problem = { title: 'Ticket not found', detail: 'No ticket with id 7 exists.', status: 404 }
-    stubTicketApi({ tickets: [makeTicket({ id: 7 })], detailReply: jsonReply(problem, 404) })
+    stubTicketApi({ tickets: [makeTicket({ id: 7 })], detailsReply: jsonReply(problem, 404) })
     const { user } = renderPage()
 
     await user.click(await screen.findByRole('button', { name: 'Printer is offline' }))
@@ -287,15 +287,29 @@ describe('deleting a ticket', () => {
     expect(dialog).toHaveTextContent('VPN keeps dropping')
     await user.click(within(dialog).getByRole('button', { name: 'Keep ticket' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(api.writes()).toEqual([])
+    expect(api.writeRequests()).toEqual([])
 
     await user.click(deleteButton)
     await user.click(screen.getByRole('button', { name: 'Delete ticket' }))
 
     expect(await screen.findByText('Ticket #7 was deleted.')).toBeInTheDocument()
-    expect(api.writes()).toEqual(['DELETE /api/tickets/7'])
+    expect(api.writeRequests()).toEqual(['DELETE /api/tickets/7'])
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Tickets' })).toHaveFocus()
+    })
+  })
+
+  it('closes the dialog and says so when someone else already deleted the ticket', async () => {
+    const problem = { title: 'Ticket not found', detail: 'No ticket with id 7 exists.', status: 404 }
+    stubTicketApi({ tickets: [makeTicket({ id: 7 })], deleteReply: jsonReply(problem, 404) })
+    const { user } = renderPage()
+
+    await user.click(await screen.findByRole('button', { name: /Delete ticket 7/ }))
+    await user.click(screen.getByRole('button', { name: 'Delete ticket' }))
+
+    expect(await screen.findByText('Ticket #7 had already been deleted.')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
   })
 

@@ -5,6 +5,7 @@ interface ProblemDetails {
 }
 
 const NO_RESPONSE_STATUS = 0
+const NOT_FOUND_STATUS = 404
 const UNREACHABLE_STATUSES = [NO_RESPONSE_STATUS, 502, 503, 504]
 
 export class ApiError extends Error {
@@ -16,9 +17,13 @@ export class ApiError extends Error {
     this.status = status
   }
 
-  get isUnreachable(): boolean {
+  get isServiceUnreachable(): boolean {
     return UNREACHABLE_STATUSES.includes(this.status)
   }
+}
+
+export function isNotFound(error: Error): boolean {
+  return error instanceof ApiError && error.status === NOT_FOUND_STATUS
 }
 
 export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
@@ -66,7 +71,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     .at(0)
 
   const message =
-    problem?.detail ?? firstValidationMessage ?? problem?.title ?? fallbackMessage(response.status)
+    problem?.detail ?? firstValidationMessage ?? problem?.title ?? defaultErrorMessage(response.status)
 
   return new ApiError(message, response.status)
 }
@@ -81,7 +86,7 @@ async function readProblemDetails(response: Response): Promise<ProblemDetails | 
   }
 }
 
-function fallbackMessage(status: number): string {
+function defaultErrorMessage(status: number): string {
   if (UNREACHABLE_STATUSES.includes(status)) {
     return 'The ticket service is not responding. Please try again.'
   }

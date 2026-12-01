@@ -14,31 +14,31 @@ export interface Ticket {
   updated_at: string
 }
 
-export interface PagedResponse<T> {
-  items: T[]
+export interface TicketListResponse {
+  items: Ticket[]
   page: number
   page_size: number
   total_count: number
   total_pages: number
 }
 
-export interface StatusCount {
+export interface TicketStatusCount {
   status: TicketStatus
   count: number
 }
 
-export interface PriorityCount {
+export interface TicketPriorityCount {
   priority: TicketPriority
   count: number
 }
 
 export interface TicketSummary {
   total: number
-  by_status: StatusCount[]
-  by_priority: PriorityCount[]
+  by_status: TicketStatusCount[]
+  by_priority: TicketPriorityCount[]
 }
 
-export interface CreateTicketInput {
+export interface CreateTicketRequest {
   title: string
   description: string | null
   priority: TicketPriority
@@ -46,8 +46,4 @@ export interface CreateTicketInput {
 
 export function isTicketStatus(value: string): value is TicketStatus {
   return TICKET_STATUSES.some((status) => status === value)
-}
-
-export function isTicketPriority(value: string): value is TicketPriority {
-  return TICKET_PRIORITIES.some((priority) => priority === value)
 }
